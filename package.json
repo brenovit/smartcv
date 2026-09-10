@@ -1,0 +1,44 @@
+{
+  "name": "smart-cv",
+  "version": "1.0.0",
+  "description": "Local AI Career Journal & Voice CV Builder",
+  "main": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "cli": "tsx src/index.ts --cli",
+    "build": "tsc"
+  },
+  "keywords": [
+    "career",
+    "resume",
+    "ai",
+    "ollama",
+    "voice",
+    "cv"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ai": "^7.0.93",
+    "better-sqlite3": "^13.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
+    "drizzle-orm": "^0.45.2",
+    "express": "^4.21.2",
+    "node-record-lpcm16": "^1.0.1",
+    "ollama-ai-provider": "^1.2.0",
+    "say": "^0.16.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^26.4.1",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2"
+  }
+}
+

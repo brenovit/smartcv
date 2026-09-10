@@ -1,0 +1,6 @@
+node_modules/
+dist/
+career.db
+temp_prompt.wav
+.env
+.DS_Store

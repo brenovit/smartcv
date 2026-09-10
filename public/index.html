@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartCV - Local AI Career Journal & Voice CV Builder</title>
+  <meta name="description" content="Local-first AI career coach that logs your professional journey via voice or text and builds Google XYZ executive CVs.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Navigation Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div class="brand-text">
+          <h1>Smart<span>CV</span></h1>
+          <p>Local AI Career Journal & Voice Executive CV Builder</p>
+        </div>
+      </div>
+      <div class="status-pills">
+        <div class="status-pill" id="ollama-status">
+          <span class="status-dot green"></span>
+          <span class="status-text">Ollama: qwen2.5-coder:14b</span>
+        </div>
+        <div class="status-pill" id="db-status">
+          <span class="status-dot green"></span>
+          <span class="status-text">SQLite Active</span>
+        </div>
+        <button id="theme-toggle" class="icon-btn" title="Toggle Theme">🌙</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs">
+      <button class="nav-tab active" data-tab="tab-coach">🎙️ AI Voice Coach</button>
+      <button class="nav-tab" data-tab="tab-timeline">📅 Career Timeline (<span id="timeline-count">0</span>)</button>
+      <button class="nav-tab" data-tab="tab-cv">📄 Executive CV Studio</button>
+    </nav>
+
+    <!-- Main Content Panels -->
+    <main class="main-content">
+      <!-- TAB 1: AI Voice & Text Coach -->
+      <section id="tab-coach" class="tab-panel active">
+        <div class="coach-grid">
+          <!-- Voice & Input Controller Card -->
+          <div class="card glass coach-controls">
+            <div class="card-header">
+              <h2>Career Scribe Agent</h2>
+              <p>Speak or type about your accomplishments. The agent will extract timeline details using Google's XYZ formula.</p>
+            </div>
+
+            <!-- Audio Recording Visualizer Box -->
+            <div class="voice-visualizer-box">
+              <div class="audio-waves" id="audio-waves">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="recording-status" id="recording-status">Click Microphone to Start Speaking</div>
+              <button id="mic-btn" class="mic-button" title="Start Recording">
+                <span class="mic-icon">🎙️</span>
+              </button>
+            </div>
+
+            <!-- Voice Output & Mode Options -->
+            <div class="coach-options">
+              <label class="toggle-switch">
+                <input type="checkbox" id="tts-toggle" checked>
+                <span class="slider"></span>
+                <span class="label-text">🔊 Speak Replies Out Loud (TTS)</span>
+              </label>
+            </div>
+
+            <!-- Text Prompt Input Fallback -->
+            <form id="chat-form" class="chat-input-form">
+              <input type="text" id="chat-input" placeholder="e.g. Improved database query latency by 45% using Redis caching..." autocomplete="off">
+              <button type="submit" class="btn btn-primary" id="send-btn">Send 🚀</button>
+            </form>
+          </div>
+
+          <!-- Live Chat & Event Feed Card -->
+          <div class="card glass chat-feed-card">
+            <div class="card-header flex-between">
+              <h3>Agent Dialogue Log</h3>
+              <button id="clear-chat" class="btn-text">Clear Log</button>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+              <div class="message assistant">
+                <div class="msg-avatar">🤖</div>
+                <div class="msg-content">
+                  Hey! I'm your SmartCV voice coach. What concrete project, performance boost, or architectural milestone did you work on today?
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Career Timeline Journal -->
+      <section id="tab-timeline" class="tab-panel">
+        <div class="timeline-toolbar card glass">
+          <div class="search-bar">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="timeline-search" placeholder="Search by tech stack, role, metrics, or keywords...">
+          </div>
+          <div class="filter-categories" id="category-filters">
+            <button class="cat-chip active" data-category="All">All</button>
+            <button class="cat-chip" data-category="Performance">Performance</button>
+            <button class="cat-chip" data-category="Architecture">Architecture</button>
+            <button class="cat-chip" data-category="DevOps">DevOps</button>
+            <button class="cat-chip" data-category="Product">Product</button>
+            <button class="cat-chip" data-category="Mentorship">Mentorship</button>
+          </div>
+          <button class="btn btn-secondary" id="open-add-modal">+ Log Achievement</button>
+        </div>
+
+        <div class="timeline-container" id="timeline-feed">
+          <!-- Dynamically populated timeline cards -->
+        </div>
+      </section>
+
+      <!-- TAB 3: Executive CV Studio -->
+      <section id="tab-cv" class="tab-panel">
+        <div class="cv-grid">
+          <!-- CV Generator Controls -->
+          <div class="card glass cv-controls">
+            <div class="card-header">
+              <h2>CV Generator & Tailor</h2>
+              <p>Generate a Google XYZ executive resume tailored for specific job positions.</p>
+            </div>
+
+            <div class="form-group">
+              <label for="target-role">Target Role / Title</label>
+              <input type="text" id="target-role" placeholder="e.g. Senior Backend Engineer / Staff Architect" value="Senior Software Engineer">
+            </div>
+
+            <div class="form-group">
+              <label for="cv-category-filter">Focus Category Filter</label>
+              <select id="cv-category-filter">
+                <option value="">All Categories</option>
+                <option value="Performance">Performance Focus</option>
+                <option value="Architecture">Architecture Focus</option>
+                <option value="DevOps">DevOps Focus</option>
+                <option value="Product">Product Focus</option>
+                <option value="Mentorship">Mentorship Focus</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Select Achievements to Include</label>
+              <div class="cv-achievement-selector" id="cv-achievement-selector">
+                <!-- Checkboxes populated dynamically -->
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="generate-cv-btn">✨ Generate Executive CV</button>
+          </div>
+
+          <!-- CV Preview Box -->
+          <div class="card glass cv-preview-card">
+            <div class="card-header flex-between">
+              <h3>Live Executive Resume Preview</h3>
+              <div class="cv-actions">
+                <button class="btn btn-secondary btn-sm" id="copy-cv-btn">📋 Copy Markdown</button>
+                <button class="btn btn-primary btn-sm" id="download-cv-btn">💾 Download .md</button>
+              </div>
+            </div>
+            <div class="cv-markdown-container">
+              <textarea id="cv-output-textarea" readonly placeholder="Your generated executive CV will appear here..."></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Manual Add/Edit Achievement Modal -->
+  <div class="modal-overlay" id="achievement-modal">
+    <div class="modal card glass">
+      <div class="modal-header">
+        <h3 id="modal-title">Log Career Achievement</h3>
+        <button class="modal-close" id="modal-close-btn">&times;</button>
+      </div>
+      <form id="achievement-form">
+        <input type="hidden" id="entry-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="modal-company">Company</label>
+            <input type="text" id="modal-company" placeholder="e.g. Google, Acme Inc.">
+          </div>
+          <div class="form-group">
+            <label for="modal-role">Role</label>
+            <input type="text" id="modal-role" placeholder="e.g. Senior Backend Engineer">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="modal-timeframe">Timeframe</label>
+            <input type="text" id="modal-timeframe" placeholder="e.g. Q3 2025, Jan 2024 - Present">
+          </div>
+          <div class="form-group">
+            <label for="modal-category">Category</label>
+            <select id="modal-category">
+              <option value="Performance">Performance</option>
+              <option value="Architecture">Architecture</option>
+              <option value="DevOps">DevOps</option>
+              <option value="Product">Product</option>
+              <option value="Mentorship">Mentorship</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="modal-raw-note">Raw User Note / Input *</label>
+          <input type="text" id="modal-raw-note" required placeholder="What was done or spoken...">
+        </div>
+        <div class="form-group">
+          <label for="modal-summary">Refined Summary (Google XYZ Format) *</label>
+          <textarea id="modal-summary" required rows="3" placeholder="Accomplished X, measured by Y, by doing Z..."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="modal-metrics">Metrics / Impact</label>
+            <input type="text" id="modal-metrics" placeholder="e.g. 45% latency drop, $50k cost saved">
+          </div>
+          <div class="form-group">
+            <label for="modal-tech">Tech Stack (comma separated)</label>
+            <input type="text" id="modal-tech" placeholder="e.g. Node.js, TypeScript, Redis, Docker">
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="modal-cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Achievement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
