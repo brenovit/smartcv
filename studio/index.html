@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartCV Studio | Voice-Driven AsciiDoc CV Builder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="studio-container">
+      <!-- Top Navigation & Actions Bar -->
+      <header class="top-bar">
+        <div class="brand-group">
+          <div class="brand-badge">SmartCV</div>
+          <span class="brand-title">Studio</span>
+          <span class="status-indicator" id="compileStatus">Ready</span>
+        </div>
+
+        <div class="file-tabs">
+          <button class="tab-btn active" id="tabDoc" data-tab="adoc">
+            <span class="tab-icon">📄</span> cv.adoc
+          </button>
+          <button class="tab-btn" id="tabCss" data-tab="css">
+            <span class="tab-icon">🎨</span> styles.css
+          </button>
+        </div>
+
+        <div class="actions-group">
+          <button class="btn btn-secondary" id="btnA4Guide" title="Toggle A4 Print Sheet Boundaries">
+            <span class="btn-icon">📐</span> A4 Preview
+          </button>
+          <button class="btn btn-secondary" id="btnSaveVersion" title="Save snapshot version (Phase 5)">
+            <span class="btn-icon">💾</span> Save Version
+          </button>
+          <button class="btn btn-primary" id="btnExportPdf" title="Export PDF (Phase 2)">
+            <span class="btn-icon">⬇️</span> Export PDF
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Two-Pane Compiler Workspace -->
+      <main class="workspace-split">
+        <!-- Left Pane: Editor -->
+        <section class="pane editor-pane" aria-label="Editor">
+          <div class="pane-header">
+            <div class="pane-title" id="activeFileName">cv.adoc</div>
+            <div class="editor-info">
+              <span id="charCount">0 chars</span>
+              <span class="sep">•</span>
+              <span id="lineCount">0 lines</span>
+            </div>
+          </div>
+          <div id="editorContainer" class="editor-viewport"></div>
+        </section>
+
+        <!-- Center Divider Handle -->
+        <div class="gutter" id="splitGutter" title="Drag to resize"></div>
+
+        <!-- Right Pane: Live Isolated Preview -->
+        <section class="pane preview-pane" aria-label="Preview">
+          <div class="pane-header">
+            <div class="pane-title">Live Preview</div>
+            <div class="preview-actions">
+              <button class="icon-btn" id="btnPrint" title="Print document">🖨️ Print</button>
+              <button class="icon-btn" id="btnRefresh" title="Force refresh preview">🔄</button>
+            </div>
+          </div>
+          <div class="preview-viewport-wrapper">
+            <div class="preview-sheet" id="previewSheet">
+              <iframe id="previewFrame" title="CV Document Preview" sandbox="allow-same-origin"></iframe>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Dock: AI & Voice Interaction Bar (Prepared for Phase 3-4) -->
+      <footer class="bottom-dock">
+        <button class="mic-btn" id="btnVoiceRecord" title="Voice Journal (Phase 4)">
+          <span class="mic-icon">🎙️</span>
+        </button>
+        <div class="prompt-input-wrapper">
+          <input
+            type="text"
+            id="promptInput"
+            placeholder="Ask AI Copilot to refine experience with STAR formula or update skills... (Phase 3)"
+            autocomplete="off"
+          />
+          <button class="send-btn" id="btnSendPrompt" title="Send instruction">
+            <span>Send</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

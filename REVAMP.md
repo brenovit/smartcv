@@ -1,0 +1,93 @@
+# Project Pivot: Voice-Driven Live AsciiDoc CV Studio ("SmartCV Studio")
+
+## 1. Project Vision & Architecture Shift
+We are pivoting away from storing isolated CV snippets in a database schema. Instead, we are building a document-first, live-compiling CV editor powered by AsciiDoc, CSS themes, and a voice-driven AI co-pilot.
+
+The core application treats the resume as code:
+- Primary document: `cv.adoc` (AsciiDoc raw content)
+- Styling document: `styles.css` / template configs
+- Real-time compiler: `@asciidoctor/core` for in-browser live HTML preview, and `asciidoctor-web-pdf` for deterministic, print-perfect PDF exports.
+- Multi-file versioning: A snapshot engine to commit both content and styling into version history.
+
+## 2. Target UI Layout & User Experience
+The interface must be lightweight, responsive, and distraction-free:
+
++-----------------------------------------------------------------------+
+|  Top Bar: [File Tabs: cv.adoc | styles.css] [Save Version] [Export PDF]|
++-----------------------------------+-----------------------------------+
+|  Left Pane: Raw Editor            |  Right Pane: Live Preview         |
+|  - Monaco / CodeMirror editor     |  - Rendered HTML/CSS viewport     |
+|  - Full manual edit access        |  - Instant DOM updates on change  |
+|  - Highlight lines changed by AI  |  - Print pagination simulation    |
++-----------------------------------+-----------------------------------+
+|  Bottom Dock: Voice & Copilot Interaction Drawer                      |
+|  - [🎙️ Mic Button] [Chat Input Field] [Send]                          |
+|  - Real-time voice coaching & text command interface                  |
+|  - Shows diff confirmation before/after applying AI changes           |
++-----------------------------------------------------------------------+
+
+User Tiers:
+
+Standard Users: Focus entirely on voice/chat commands, viewing the raw text, and monitoring the live preview.
+
+Advanced Users: Can switch tabs to directly customize CSS stylesheets and layout templates.
+
+##3. Technology Stack Requirements
+Framework: Next.js (App Router) or SvelteKit with TypeScript.
+
+AsciiDoc Engine:
+
+Client preview: @asciidoctor/core compiles cv.adoc + styles.css directly to HTML for zero-latency preview.
+
+Export engine: Backend runner wrapping asciidoctor-web-pdf (via Puppeteer) for pixel-perfect PDF export.
+
+Code Editor: Monaco Editor or CodeMirror 6 with AsciiDoc syntax highlighting.
+
+AI Agent Pipeline:
+
+Vercel AI SDK or native TypeScript LLM provider.
+
+Tools for the agent: updateDocumentSection, modifyStyleRule, and proposeFullDiff.
+
+System persona: Acts as an executive resume editor applying STAR/Google XYZ formulas directly into AsciiDoc blocks.
+
+Voice Layer: Browser Web Audio API / MediaRecorder streaming to a local Whisper endpoint, returning text prompts directly to the agent.
+
+Persistence: Local SQLite or browser-backed IndexedDB storing file trees, versions, and diff snapshots.
+
+## 4. Phased Implementation Roadmap
+### Phase 1: Minimal Two-Pane Compiler (Core Milestone)
+Set up a clean split-screen UI: Editor on the left, live AsciiDoc preview on the right.
+
+Wire @asciidoctor/core to recompile cv.adoc in real time as the user types.
+
+Provide a default, professional CV template (AsciiDoc + basic CSS).
+
+### Phase 2: PDF Export Pipeline
+Integrate asciidoctor-web-pdf to convert the current state of cv.adoc + styles.css into a downloadable PDF.
+
+Add an "Export PDF" button to the header.
+
+### Phase 3: AI Document Mutation Agent
+Introduce the bottom chat bar.
+
+Provide tools to the LLM that read the active file (cv.adoc or styles.css), pinpoint target sections (e.g., Experience, Skills), and apply surgical string or block replacements.
+
+Ensure any file update automatically triggers a re-render in the preview pane.
+
+### Phase 4: Voice Loop & Audio Interaction
+Add a one-click audio record button that transcribes speech locally using Whisper.
+
+Feed the transcript into the agent loop to instruct file changes hands-free.
+
+### Phase 5: Multi-File Tab Management & Version History
+Add file tabs for styles.css to allow custom styling for advanced users.
+
+Implement a "Save Version" button that records timestamped snapshots and git-like diffs.
+--
+Instructions for the Assistant
+Please review this specification and help me start with Phase 1:
+
+Recommend the best project scaffolding and packages for handling AsciiDoc in the browser alongside modern web frameworks.
+
+Provide a working prototype setup for the two-pane reactive compiler (cv.adoc -> live HTML preview).

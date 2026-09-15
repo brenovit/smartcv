@@ -4,3 +4,4 @@ career.db
 temp_prompt.wav
 .env
 .DS_Store
+public
