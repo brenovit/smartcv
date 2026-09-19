@@ -32,36 +32,30 @@ Standard Users: Focus entirely on voice/chat commands, viewing the raw text, and
 
 Advanced Users: Can switch tabs to directly customize CSS stylesheets and layout templates.
 
-##3. Technology Stack Requirements
-Framework: Next.js (App Router) or SvelteKit with TypeScript.
+## 3. Technology Stack Requirements
+Framework: Svelte 5 + Vite + TypeScript.
 
 AsciiDoc Engine:
+- Client preview: `@asciidoctor/core` compiles `cv.adoc` + `styles.css` directly to HTML in an isolated iframe for zero-latency preview.
+- Export engine: Backend runner wrapping `asciidoctor-web-pdf` (via Puppeteer) for pixel-perfect PDF export.
 
-Client preview: @asciidoctor/core compiles cv.adoc + styles.css directly to HTML for zero-latency preview.
-
-Export engine: Backend runner wrapping asciidoctor-web-pdf (via Puppeteer) for pixel-perfect PDF export.
-
-Code Editor: Monaco Editor or CodeMirror 6 with AsciiDoc syntax highlighting.
+Code Editor: Monaco Editor with AsciiDoc syntax highlighting wrapped behind an `EditorAdapter` interface.
 
 AI Agent Pipeline:
-
-Vercel AI SDK or native TypeScript LLM provider.
-
-Tools for the agent: updateDocumentSection, modifyStyleRule, and proposeFullDiff.
-
-System persona: Acts as an executive resume editor applying STAR/Google XYZ formulas directly into AsciiDoc blocks.
+- Vercel AI SDK or native TypeScript LLM provider.
+- Tools for the agent: `updateDocumentSection`, `modifyStyleRule`, and `proposeFullDiff`.
+- System persona: Acts as an executive resume editor applying STAR/Google XYZ formulas directly into AsciiDoc blocks.
 
 Voice Layer: Browser Web Audio API / MediaRecorder streaming to a local Whisper endpoint, returning text prompts directly to the agent.
 
-Persistence: Local SQLite or browser-backed IndexedDB storing file trees, versions, and diff snapshots.
+Persistence: Local SQLite or browser-backed IndexedDB / localStorage storing file trees, versions, and diff snapshots.
 
 ## 4. Phased Implementation Roadmap
-### Phase 1: Minimal Two-Pane Compiler (Core Milestone)
-Set up a clean split-screen UI: Editor on the left, live AsciiDoc preview on the right.
-
-Wire @asciidoctor/core to recompile cv.adoc in real time as the user types.
-
-Provide a default, professional CV template (AsciiDoc + basic CSS).
+### Phase 1: Minimal Two-Pane Compiler (Core Milestone) - [COMPLETED]
+- Set up clean split-screen UI: Editor on the left, live AsciiDoc preview on the right built with modular Svelte 5 components (`TopBar`, `EditorPane`, `PreviewPane`, `BottomDock`).
+- Wire `@asciidoctor/core` to recompile `cv.adoc` in real time as the user types with debouncing.
+- Provide a default, professional CV template (`cv.adoc` + print-ready `styles.css`).
+- Built-in multi-file tab switching (`cv.adoc` / `styles.css`), draggable resize gutter, and A4 print sheet guide mode.
 
 ### Phase 2: PDF Export Pipeline
 Integrate asciidoctor-web-pdf to convert the current state of cv.adoc + styles.css into a downloadable PDF.
@@ -81,13 +75,6 @@ Add a one-click audio record button that transcribes speech locally using Whispe
 Feed the transcript into the agent loop to instruct file changes hands-free.
 
 ### Phase 5: Multi-File Tab Management & Version History
-Add file tabs for styles.css to allow custom styling for advanced users.
+Add file tabs for styles.css to allow custom styling for advanced users (UI tabs implemented in Phase 1).
 
 Implement a "Save Version" button that records timestamped snapshots and git-like diffs.
---
-Instructions for the Assistant
-Please review this specification and help me start with Phase 1:
-
-Recommend the best project scaffolding and packages for handling AsciiDoc in the browser alongside modern web frameworks.
-
-Provide a working prototype setup for the two-pane reactive compiler (cv.adoc -> live HTML preview).

@@ -101,11 +101,23 @@ code {
   border: 1px solid var(--border-light);
 }
 
-/* Print Specific Rules */
+/* Print & Paged Media Specific Rules */
+@page {
+  size: A4 portrait;
+  margin: 18mm 18mm 18mm 18mm;
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font-family: 'Inter', sans-serif;
+    font-size: 9px;
+    color: #94a3b8;
+  }
+}
+
 @media print {
   body {
     padding: 0;
     font-size: 12px;
+    background: transparent;
   }
 
   h1:first-of-type {
@@ -116,10 +128,14 @@ code {
     font-size: 13px;
     margin-top: 16px;
     margin-bottom: 8px;
+    break-after: avoid;
+    page-break-after: avoid;
   }
 
   h3 {
     font-size: 13px;
+    break-after: avoid;
+    page-break-after: avoid;
   }
 
   ul {
@@ -128,11 +144,6 @@ code {
 
   li {
     margin-bottom: 3px;
-  }
-
-  @page {
-    margin: 15mm 15mm;
-    size: A4 portrait;
   }
 }
 `;
