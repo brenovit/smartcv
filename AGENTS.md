@@ -34,17 +34,21 @@ It enables professionals to record achievements via voice or text, organizes the
 
 ## 📁 Repository Structure
 ```
-├── IDEA.md               # Core vision, agent prompt specification, and architectural notes
-├── README.md             # End-user setup and CLI usage documentation
+├── REVAMP.md             # Core pivot vision, AsciiDoc compiler architecture, roadmap
+├── README.md             # End-user setup and project documentation
 ├── package.json          # Dependency manifest and npm script definitions
-├── career.db             # Local SQLite database instance (gitignored/untracked data)
-├── import/               # Input directory for legacy CV versions (.txt, .md, .pdf)
-├── public/               # Static frontend assets (dashboard, voice interface, timeline UI)
+├── vite.config.ts        # Vite + Svelte build configuration
+├── index.html            # Studio SPA entry HTML
 └── src/
-    ├── index.ts          # Express server & API endpoints entrypoint
-    ├── db.ts             # Database schema, Drizzle client, and query helpers
-    └── importer/
-        └── importCv.ts   # Script to parse and import CV versions into SQLite
+    ├── main.ts           # Svelte application mounting entrypoint
+    ├── App.svelte        # Root Svelte component (state, tabs, compiler integration)
+    ├── styles.css        # Studio design system & CSS theme variables
+    ├── components/       # Svelte UI components (TopBar, EditorPane, PreviewPane, BottomDock)
+    ├── compiler/         # In-browser AsciiDoc compiler (@asciidoctor/core)
+    ├── editor/           # Monaco Editor adapter and language tokens
+    ├── export/           # Paged.js pagination and print preview engine
+    ├── templates/        # Default CV templates and printable CSS stylesheets
+    └── types/            # TypeScript module declarations
 ```
 
 ---
@@ -52,26 +56,21 @@ It enables professionals to record achievements via voice or text, organizes the
 ## 📜 Agent Guidelines & Coding Standards
 
 ### 1. Code Style & Conventions
-- **TypeScript:** Use strong types everywhere. Validate all external inputs/outputs using `zod`.
-- **ES Modules:** Use standard ESM imports with `.js` extensions where required by node module resolution.
-- **Database Operations:** Always perform database mutations through `drizzle-orm` queries in `src/db.ts` to keep schema interactions centralized.
+- **Svelte 5:** Use modern Svelte 5 runes (`$state`, `$derived`, `$props`, `$effect`).
+- **TypeScript:** Use strong types everywhere. Ensure clean compilation with `npx tsc --noEmit`.
+- **Editor Decoupling:** Keep editor implementations abstracted behind `EditorAdapter`.
 
 ### 2. Audio & AI Conversation Rules
 - Keep agent conversational responses short, conversational, and direct (max 2 sentences for audio playback).
 - Never include markdown syntax (bolding, bullet points, asterisks) in spoken outputs meant for TTS.
-- Trigger tool calls (e.g., `logAchievement`) as soon as sufficient context (Role + Action + Tech + Result) is captured.
-
-### 3. Safety & Performance
-- Ensure local SQLite file handles are correctly opened and cleanly closed.
-- Verify Ollama is responsive before initiating long LLM loops (`http://localhost:11434`).
 
 ---
 
 ## 🧪 Verification Commands
-When adding features, modifying routes, or updating schema, verify your changes using:
+When adding features, modifying components, or updating templates, verify your changes using:
 
-- **Run Server:** `npm start`
-- **Dev Mode with Hot Reload:** `npm run dev`
-- **Run CLI Scribe Loop:** `npm run cli`
-- **Run Importer:** `npm run import`
+- **Dev Server:** `npm run dev`
 - **Build Verification:** `npm run build`
+- **Preview Production Build:** `npm run preview`
+- **Typecheck:** `npx tsc --noEmit`
+
