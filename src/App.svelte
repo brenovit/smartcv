@@ -11,7 +11,8 @@
   let currentTab = $state<"adoc" | "css">("adoc");
   let adocContent = $state(localStorage.getItem("smartcv_adoc") || DEFAULT_CV);
   let cssContent = $state(localStorage.getItem("smartcv_css") || DEFAULT_STYLES);
-  let isA4Mode = $state(false);
+  let isPagedMode = $state(true);
+  let isExporting = $state(false);
   let compileStatus = $state<"Ready" | "Compiling...">("Ready");
   let compiledHtml = $state("");
   let compilationError = $state("");
@@ -19,6 +20,7 @@
   let isDragging = $state(false);
 
   let editorPaneRef: ReturnType<typeof EditorPane> | null = $state(null);
+  let previewPaneRef: ReturnType<typeof PreviewPane> | null = $state(null);
   const compiler = new AsciiDocCompiler();
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -55,16 +57,28 @@
     currentTab = tab;
   }
 
-  function handleToggleA4() {
-    isA4Mode = !isA4Mode;
+  function handleTogglePaged() {
+    isPagedMode = !isPagedMode;
   }
 
   function handleSaveVersion() {
     alert("Multi-file version snapshots are scheduled for Phase 5!");
   }
 
-  function handleExportPdf() {
-    alert("PDF Export Pipeline is scheduled for Phase 2 (asciidoctor-web-pdf)!");
+  async function handleExportPdf() {
+    isExporting = true;
+    try {
+      if (!isPagedMode) {
+        isPagedMode = true;
+        // Allow Paged.js flow to render
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      previewPaneRef?.printDocument();
+    } finally {
+      setTimeout(() => {
+        isExporting = false;
+      }, 1000);
+    }
   }
 
   function handleVoiceRecord() {
@@ -119,9 +133,10 @@
   <TopBar
     {currentTab}
     {compileStatus}
-    {isA4Mode}
+    {isPagedMode}
+    {isExporting}
     onSelectTab={handleSelectTab}
-    onToggleA4={handleToggleA4}
+    onTogglePaged={handleTogglePaged}
     onSaveVersion={handleSaveVersion}
     onExportPdf={handleExportPdf}
   />
@@ -149,7 +164,8 @@
     ></div>
 
     <PreviewPane
-      {isA4Mode}
+      bind:this={previewPaneRef}
+      {isPagedMode}
       {compiledHtml}
       errorMessage={compilationError}
       {cssContent}

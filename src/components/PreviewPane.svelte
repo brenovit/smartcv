@@ -1,27 +1,71 @@
 <script lang="ts">
+  import { renderPagedCv } from "../export/pagedExporter";
+  import { PAGED_PREVIEW_STYLES } from "../export/pagedStyles";
+
   interface Props {
-    isA4Mode: boolean;
+    isPagedMode: boolean;
     compiledHtml: string;
     errorMessage?: string;
     cssContent: string;
     onRefresh: () => void;
   }
 
-  let { isA4Mode, compiledHtml, errorMessage = "", cssContent, onRefresh }: Props = $props();
+  let { isPagedMode, compiledHtml, errorMessage = "", cssContent, onRefresh }: Props = $props();
 
   let iframeEl: HTMLIFrameElement | null = $state(null);
 
-  function printDocument() {
+  export function printDocument() {
     if (iframeEl?.contentWindow) {
       iframeEl.contentWindow.focus();
       iframeEl.contentWindow.print();
     }
   }
 
-  function updateIframe() {
+  async function updateIframe() {
     if (!iframeEl?.contentWindow) return;
 
-    const fullDocumentHtml = `<!DOCTYPE html>
+    const doc = iframeEl.contentDocument || iframeEl.contentWindow.document;
+    if (!doc) return;
+
+    if (errorMessage) {
+      doc.open();
+      doc.write(`<!DOCTYPE html><html><body style="font-family: monospace; color: red; padding: 24px;"><h3>Compilation Error</h3><pre>${errorMessage}</pre></body></html>`);
+      doc.close();
+      return;
+    }
+
+    if (isPagedMode) {
+      try {
+        doc.open();
+        doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <style>
+    ${PAGED_PREVIEW_STYLES}
+    ${cssContent}
+  </style>
+</head>
+<body style="background: #0b0f19; margin: 0; padding: 20px 0;">
+  <div id="paged-output-root"></div>
+</body>
+</html>`);
+        doc.close();
+
+        const outputRoot = doc.getElementById("paged-output-root");
+        if (outputRoot) {
+          await renderPagedCv(compiledHtml, cssContent, outputRoot);
+        }
+      } catch (pagedErr: any) {
+        console.warn("Paged.js preview fallback:", pagedErr);
+        doc.open();
+        doc.write(`<!DOCTYPE html><html><head><style>${cssContent}</style></head><body style="background: #ffffff; margin: 0;">${compiledHtml}</body></html>`);
+        doc.close();
+      }
+    } else {
+      doc.open();
+      doc.write(`<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8"/>
@@ -30,32 +74,29 @@
     ${cssContent}
   </style>
 </head>
-<body>
-  ${errorMessage ? `<div style="color: red; padding: 20px; font-family: monospace;"><h3>Compilation Error</h3><pre>${errorMessage}</pre></div>` : compiledHtml}
+<body style="background: #ffffff; margin: 0;">
+  ${compiledHtml}
 </body>
-</html>`;
-
-    const doc = iframeEl.contentDocument || iframeEl.contentWindow.document;
-    doc.open();
-    doc.write(fullDocumentHtml);
-    doc.close();
+</html>`);
+      doc.close();
+    }
 
     setTimeout(() => {
       try {
         if (doc.body && iframeEl) {
-          const contentHeight = Math.max(doc.body.scrollHeight, 850);
-          iframeEl.style.height = `${contentHeight + 40}px`;
+          const contentHeight = Math.max(doc.body.scrollHeight, 950);
+          iframeEl.style.height = `${contentHeight + 60}px`;
         }
       } catch (_) {}
-    }, 50);
+    }, 100);
   }
 
-  // Update iframe whenever compiledHtml, errorMessage, or cssContent change
+  // Update iframe whenever compiledHtml, errorMessage, cssContent, or isPagedMode change
   $effect(() => {
-    // Read dependencies
     void compiledHtml;
     void errorMessage;
     void cssContent;
+    void isPagedMode;
     if (iframeEl) {
       updateIframe();
     }
@@ -71,7 +112,7 @@
     </div>
   </div>
   <div class="preview-viewport-wrapper">
-    <div class="preview-sheet" class:a4-mode={isA4Mode}>
+    <div class="preview-sheet" class:paged-mode={isPagedMode}>
       <iframe
         bind:this={iframeEl}
         id="previewFrame"

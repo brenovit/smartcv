@@ -2,9 +2,10 @@
   interface Props {
     currentTab: "adoc" | "css";
     compileStatus: "Ready" | "Compiling...";
-    isA4Mode: boolean;
+    isPagedMode: boolean;
+    isExporting?: boolean;
     onSelectTab: (tab: "adoc" | "css") => void;
-    onToggleA4: () => void;
+    onTogglePaged: () => void;
     onSaveVersion: () => void;
     onExportPdf: () => void;
   }
@@ -12,9 +13,10 @@
   let {
     currentTab,
     compileStatus,
-    isA4Mode,
+    isPagedMode,
+    isExporting = false,
     onSelectTab,
-    onToggleA4,
+    onTogglePaged,
     onSaveVersion,
     onExportPdf
   }: Props = $props();
@@ -52,11 +54,11 @@
   <div class="actions-group">
     <button
       class="btn btn-secondary"
-      class:active={isA4Mode}
-      onclick={onToggleA4}
-      title="Toggle A4 Print Sheet Boundaries"
+      class:active={isPagedMode}
+      onclick={onTogglePaged}
+      title="Toggle Paged View (A4) / Continuous View"
     >
-      <span class="btn-icon">📐</span> A4 Preview
+      <span class="btn-icon">{isPagedMode ? "📄" : "📜"}</span> {isPagedMode ? "Paged View" : "Continuous"}
     </button>
     <button
       class="btn btn-secondary"
@@ -68,9 +70,10 @@
     <button
       class="btn btn-primary"
       onclick={onExportPdf}
-      title="Export PDF (Phase 2)"
+      disabled={isExporting}
+      title="Export PDF (via Paged.js + Print)"
     >
-      <span class="btn-icon">⬇️</span> Export PDF
+      <span class="btn-icon">{isExporting ? "⏳" : "⬇️"}</span> {isExporting ? "Preparing..." : "Export PDF"}
     </button>
   </div>
 </header>
