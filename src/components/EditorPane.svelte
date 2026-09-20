@@ -51,9 +51,13 @@
     }
   });
 
-  // Export layout method for resize gutter
+  // Export layout and setValue methods
   export function layout() {
     adapter?.layout();
+  }
+
+  export function setValue(newVal: string) {
+    adapter?.setValue(newVal);
   }
 </script>
 

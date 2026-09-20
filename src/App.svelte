@@ -7,6 +7,8 @@
   import { AsciiDocCompiler } from "./compiler/asciidoc";
   import { DEFAULT_CV } from "./templates/defaultCv";
   import { DEFAULT_STYLES } from "./templates/defaultStyles";
+  import { CopilotClient } from "./agent/copilot";
+  import type { AgentMessage, DiffProposal, LLMServerStatus } from "./agent/types";
 
   let currentTab = $state<"adoc" | "css">("adoc");
   let adocContent = $state(localStorage.getItem("smartcv_adoc") || DEFAULT_CV);
@@ -19,12 +21,28 @@
   let splitPercent = $state(50);
   let isDragging = $state(false);
 
+  // Copilot Agent State
+  const copilot = new CopilotClient();
+  let serverStatus = $state<LLMServerStatus>({
+    online: false,
+    provider: "none",
+    model: "",
+    availableModels: [],
+    endpoint: "",
+  });
+  let messages = $state<AgentMessage[]>([]);
+  let isGenerating = $state(false);
+
   let editorPaneRef: ReturnType<typeof EditorPane> | null = $state(null);
   let previewPaneRef: ReturnType<typeof PreviewPane> | null = $state(null);
   const compiler = new AsciiDocCompiler();
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   let activeEditorValue = $derived(currentTab === "adoc" ? adocContent : cssContent);
+
+  async function checkServer() {
+    serverStatus = await copilot.checkStatus();
+  }
 
   async function compileDoc() {
     compileStatus = "Compiling...";
@@ -85,8 +103,89 @@
     alert("Local Whisper Voice Loop is scheduled for Phase 4!");
   }
 
-  function handleSendPrompt(prompt: string) {
-    alert(`AI Document Mutation Agent is scheduled for Phase 3! (Instruction: "${prompt}")`);
+  async function handleSendPrompt(prompt: string) {
+    // Add user message to conversation
+    const userMsg: AgentMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: prompt,
+      timestamp: Date.now(),
+    };
+    messages = [...messages, userMsg];
+    isGenerating = true;
+
+    try {
+      // Execute mutation with current document content
+      const { replyText, proposal } = await copilot.executeMutation(
+        prompt,
+        adocContent,
+        cssContent,
+        serverStatus
+      );
+
+      const assistantMsg: AgentMessage = {
+        id: `asst-${Date.now()}`,
+        role: "assistant",
+        content: replyText,
+        proposal,
+        timestamp: Date.now(),
+      };
+      messages = [...messages, assistantMsg];
+    } catch (err: any) {
+      const errorMsg: AgentMessage = {
+        id: `err-${Date.now()}`,
+        role: "assistant",
+        content: `❌ Error executing mutation: ${err?.message || "Unknown error"}. Check if Ollama/LM Studio is running.`,
+        timestamp: Date.now(),
+      };
+      messages = [...messages, errorMsg];
+      await checkServer();
+    } finally {
+      isGenerating = false;
+    }
+  }
+
+  function handleApplyProposal(proposal: DiffProposal) {
+    if (proposal.targetFile === "adoc") {
+      let updated: string;
+      if (adocContent.includes(proposal.originalText)) {
+        updated = adocContent.replace(proposal.originalText, proposal.replacementText);
+      } else {
+        // Full file replacement
+        updated = proposal.replacementText;
+      }
+      adocContent = updated;
+      localStorage.setItem("smartcv_adoc", updated);
+      if (currentTab === "adoc") {
+        editorPaneRef?.setValue(updated);
+      } else {
+        currentTab = "adoc";
+      }
+      scheduleCompile();
+    } else {
+      let updated: string;
+      if (cssContent.includes(proposal.originalText)) {
+        updated = cssContent.replace(proposal.originalText, proposal.replacementText);
+      } else {
+        updated = proposal.replacementText;
+      }
+      cssContent = updated;
+      localStorage.setItem("smartcv_css", updated);
+      if (currentTab === "css") {
+        editorPaneRef?.setValue(updated);
+      } else {
+        currentTab = "css";
+      }
+    }
+
+    // Mark proposal as applied in message state
+    proposal.applied = true;
+    messages = [...messages];
+  }
+
+  function handleRejectProposal(proposal: DiffProposal) {
+    proposal.rejected = true;
+    messages = [...messages];
   }
 
   // Split resize dragging
@@ -117,6 +216,7 @@
 
   onMount(() => {
     compileDoc();
+    checkServer();
     setTimeout(() => {
       editorPaneRef?.layout();
     }, 100);
@@ -174,7 +274,13 @@
   </main>
 
   <BottomDock
+    {serverStatus}
+    {messages}
+    {isGenerating}
     onVoiceRecord={handleVoiceRecord}
     onSendPrompt={handleSendPrompt}
+    onApplyProposal={handleApplyProposal}
+    onRejectProposal={handleRejectProposal}
+    onRefreshStatus={checkServer}
   />
 </div>

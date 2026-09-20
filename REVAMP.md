@@ -62,12 +62,12 @@ Integrate asciidoctor-web-pdf to convert the current state of cv.adoc + styles.c
 
 Add an "Export PDF" button to the header.
 
-### Phase 3: AI Document Mutation Agent
-Introduce the bottom chat bar.
-
-Provide tools to the LLM that read the active file (cv.adoc or styles.css), pinpoint target sections (e.g., Experience, Skills), and apply surgical string or block replacements.
-
-Ensure any file update automatically triggers a re-render in the preview pane.
+### Phase 3: AI Document Mutation Agent - [COMPLETED]
+- Introduce the bottom chat bar with expandable AI Copilot drawer.
+- Connect directly to local LLM server (Ollama / LM Studio) with live status detection.
+- Provide tools to the LLM that read the active file (`cv.adoc` or `styles.css`), pinpoint target sections (e.g., Experience, Skills, Lead, Style rules), and apply surgical string or block replacements.
+- Display visual diff confirmation cards with one-click **[✓ Apply Changes]** and **[✕ Discard]** actions.
+- Automatically recompile AsciiDoc and re-render the preview pane upon applying document mutations.
 
 ### Phase 4: Voice Loop & Audio Interaction
 Add a one-click audio record button that transcribes speech locally using Whisper.
