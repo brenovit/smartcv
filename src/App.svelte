@@ -8,11 +8,17 @@
   import { DEFAULT_CV } from "./templates/defaultCv";
   import { DEFAULT_STYLES } from "./templates/defaultStyles";
   import { CopilotClient } from "./agent/copilot";
-  import type { AgentMessage, DiffProposal, LLMServerStatus } from "./agent/types";
+  import type {
+    AgentMessage,
+    DiffProposal,
+    LLMServerStatus,
+  } from "./agent/types";
 
   let currentTab = $state<"adoc" | "css">("adoc");
   let adocContent = $state(localStorage.getItem("smartcv_adoc") || DEFAULT_CV);
-  let cssContent = $state(localStorage.getItem("smartcv_css") || DEFAULT_STYLES);
+  let cssContent = $state(
+    localStorage.getItem("smartcv_css") || DEFAULT_STYLES,
+  );
   let isPagedMode = $state(true);
   let isExporting = $state(false);
   let compileStatus = $state<"Ready" | "Compiling...">("Ready");
@@ -37,16 +43,23 @@
   let previewPaneRef: ReturnType<typeof PreviewPane> | null = $state(null);
   const compiler = new AsciiDocCompiler();
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let compileRequestId = 0;
 
-  let activeEditorValue = $derived(currentTab === "adoc" ? adocContent : cssContent);
+  let activeEditorValue = $derived(
+    currentTab === "adoc" ? adocContent : cssContent,
+  );
 
   async function checkServer() {
     serverStatus = await copilot.checkStatus();
   }
 
   async function compileDoc() {
+    const requestId = ++compileRequestId;
+    const content = adocContent;
     compileStatus = "Compiling...";
-    const { html, error } = await compiler.compile(adocContent);
+    const { html, error } = await compiler.compile(content);
+    if (requestId !== compileRequestId) return;
+
     compiledHtml = html;
     compilationError = error || "";
     compileStatus = "Ready";
@@ -120,7 +133,6 @@
         prompt,
         adocContent,
         cssContent,
-        serverStatus
       );
 
       const assistantMsg: AgentMessage = {
@@ -149,7 +161,10 @@
     if (proposal.targetFile === "adoc") {
       let updated: string;
       if (adocContent.includes(proposal.originalText)) {
-        updated = adocContent.replace(proposal.originalText, proposal.replacementText);
+        updated = adocContent.replace(
+          proposal.originalText,
+          proposal.replacementText,
+        );
       } else {
         // Full file replacement
         updated = proposal.replacementText;
@@ -165,7 +180,10 @@
     } else {
       let updated: string;
       if (cssContent.includes(proposal.originalText)) {
-        updated = cssContent.replace(proposal.originalText, proposal.replacementText);
+        updated = cssContent.replace(
+          proposal.originalText,
+          proposal.replacementText,
+        );
       } else {
         updated = proposal.replacementText;
       }
@@ -229,7 +247,10 @@
   onresize={handleWindowResize}
 />
 
-<div class="studio-container" style:cursor={isDragging ? "col-resize" : "default"}>
+<div
+  class="studio-container"
+  style:cursor={isDragging ? "col-resize" : "default"}
+>
   <TopBar
     {currentTab}
     {compileStatus}
