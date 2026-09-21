@@ -30,10 +30,10 @@ export interface AgentMessage {
 
 export interface LLMServerStatus {
   online: boolean;
-  provider: "ollama" | "lmstudio" | "none";
-  model: string;
-  availableModels: string[];
-  endpoint: string;
+  provider?: "ollama" | "lmstudio" | "none";
+  model?: string;
+  availableModels?: string[];
+  endpoint?: string;
   error?: string;
 }
 

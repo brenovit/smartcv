@@ -4,81 +4,61 @@ import {
   modifyStyleRule,
   updateDocumentSection,
 } from "./mutations";
+import { ServerClientLMStudio } from "./server/lmstudio";
+import { ServerClientOllama } from "./server/ollama";
 
 export interface CopilotConfig {
-  ollamaEndpoint: string;
-  lmstudioEndpoint: string;
+  endpoint: string;
   activeModel: string;
 }
 
-export class CopilotClient {
-  private config: CopilotConfig;
+export interface CopilotServerClient {
+  checkStatus(): Promise<LLMServerStatus>;
+  chat(
+    systemPrompt: string,
+    userPrompt: string,
+    model: string,
+  ): Promise<string>;
+}
 
-  constructor(config?: Partial<CopilotConfig>) {
-    this.config = {
-      ollamaEndpoint: "/api/ollama",
-      lmstudioEndpoint: "/api/lmstudio",
-      activeModel: "",
-      ...config,
-    };
+export class CopilotClient {
+  private readonly serverClients: CopilotServerClient[] = [
+    new ServerClientOllama(),
+    new ServerClientLMStudio(),
+  ];
+
+  async getLlmClient(): Promise<CopilotServerClient> {
+    for (const client of this.serverClients) {
+      const status = await client.checkStatus();
+      if (status.online) {
+        return client;
+      }
+    }
+
+    throw new Error(
+      "No local LLM server detected on Ollama (11434) or LM Studio (1234).",
+    );
   }
 
   /**
    * Check connection to Ollama and LM Studio endpoints
    */
   public async checkStatus(): Promise<LLMServerStatus> {
-    // 1. Try Ollama via Vite proxy
     try {
-      const res = await fetch(`${this.config.ollamaEndpoint}/api/tags`, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const models = (data.models || []).map((m: any) => m.name || m.model);
-        const model = this.config.activeModel || models[0] || "";
-        return {
-          online: true,
-          provider: "ollama",
-          model,
-          availableModels: models,
-          endpoint: this.config.ollamaEndpoint,
-        };
-      }
-    } catch (_) {
-      // Ollama not responding
+      const client = await this.getLlmClient();
+      return await client.checkStatus();
+    } catch (error) {
+      console.error("Error checking LLM server status:", error);
+      return {
+        online: false,
+        provider: "none",
+        model: "",
+        availableModels: [],
+        endpoint: "",
+        error:
+          "No local LLM server detected on Ollama (11434) or LM Studio (1234).",
+      };
     }
-
-    // 2. Try LM Studio via Vite proxy
-    try {
-      const res = await fetch(`${this.config.lmstudioEndpoint}/v1/models`, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const models = (data.data || []).map((m: any) => m.id);
-        const model = this.config.activeModel || models[0] || "";
-        return {
-          online: true,
-          provider: "lmstudio",
-          model,
-          availableModels: models,
-          endpoint: this.config.lmstudioEndpoint,
-        };
-      }
-    } catch (_) {
-      // LM Studio not responding
-    }
-
-    return {
-      online: false,
-      provider: "none",
-      model: "",
-      availableModels: [],
-      endpoint: "",
-      error: "No local LLM server detected on Ollama (11434) or LM Studio (1234).",
-    };
   }
 
   /**
@@ -88,18 +68,16 @@ export class CopilotClient {
     userPrompt: string,
     currentAdoc: string,
     currentCss: string,
-    status: LLMServerStatus,
-    onProgress?: (chunk: string) => void
+    onProgress?: (chunk: string) => void,
   ): Promise<{ replyText: string; proposal?: DiffProposal }> {
+    const status: LLMServerStatus = await this.checkStatus();
     if (!status.online) {
       throw new Error(
-        "Local LLM Server is unavailable. Please ensure Ollama or LM Studio is running locally."
+        "Local LLM Server is unavailable. Please ensure Ollama or LM Studio is running locally.",
       );
     }
 
-    const systemPrompt = `You are SmartCV Copilot, an elite executive resume architect and technical scribe.
-Your mission is to polish resumes using Google's XYZ formula:
-"Accomplished [X], as measured by [Y], by doing [Z]" with measurable business impact, technical depth, and strong action verbs.
+    const systemPrompt = `You are SmartCV Copilot, your mission is to polish resumes and stylesheets for maximum impact. You will receive the current content of a resume (cv.adoc) and a stylesheet (styles.css). Your task is to analyze the content, identify areas for improvement, and propose changes that enhance clarity, professionalism, and visual appeal.:
 
 When the user asks to modify or improve their resume (cv.adoc) or styles (styles.css), you must decide whether to mutate a section in cv.adoc or a style in styles.css.
 
@@ -129,57 +107,12 @@ IMPORTANT:
 - For cv.adoc, use standard AsciiDoc formatting (bullet points with '*', bold with '*word*', italic with '_word_').
 - Ensure metrics and quantifiable impact are emphasized.`;
 
-    let responseText = "";
-
-    if (status.provider === "ollama") {
-      const payload = {
-        model: status.model || "qwen2.5-coder:14b",
-        stream: false,
-        format: "json",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      };
-
-      const res = await fetch(`${this.config.ollamaEndpoint}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Ollama API error: ${res.status} - ${errText}`);
-      }
-
-      const data = await res.json();
-      responseText = data.message?.content || "";
-    } else {
-      // LM Studio (OpenAI compatible)
-      const payload = {
-        model: status.model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.2,
-      };
-
-      const res = await fetch(`${this.config.lmstudioEndpoint}/v1/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`LM Studio API error: ${res.status} - ${errText}`);
-      }
-
-      const data = await res.json();
-      responseText = data.choices?.[0]?.message?.content || "";
-    }
+    const llmClient = await this.getLlmClient();
+    const responseText = await llmClient.chat(
+      systemPrompt,
+      userPrompt,
+      status.model || "llama2",
+    );
 
     onProgress?.(responseText);
 
@@ -190,14 +123,20 @@ IMPORTANT:
   private parseModelOutput(
     rawText: string,
     currentAdoc: string,
-    currentCss: string
+    currentCss: string,
   ): { replyText: string; proposal?: DiffProposal } {
     let clean = rawText.trim();
     // Strip markdown code block if model wrapped JSON
     if (clean.startsWith("```json")) {
-      clean = clean.replace(/^```json\s*/, "").replace(/```$/, "").trim();
+      clean = clean
+        .replace(/^```json\s*/, "")
+        .replace(/```$/, "")
+        .trim();
     } else if (clean.startsWith("```")) {
-      clean = clean.replace(/^```\s*/, "").replace(/```$/, "").trim();
+      clean = clean
+        .replace(/^```\s*/, "")
+        .replace(/```$/, "")
+        .trim();
     }
 
     let parsed: any = null;
@@ -223,20 +162,28 @@ IMPORTANT:
         result.originalRule,
         result.replacedRule,
         explanation,
-        selector
+        selector,
       );
       return { replyText: explanation, proposal };
     }
 
-    if (tool === "updateDocumentSection" && parsed.sectionTitle && parsed.newContent) {
-      const result = updateDocumentSection(currentAdoc, parsed.sectionTitle, parsed.newContent);
+    if (
+      tool === "updateDocumentSection" &&
+      parsed.sectionTitle &&
+      parsed.newContent
+    ) {
+      const result = updateDocumentSection(
+        currentAdoc,
+        parsed.sectionTitle,
+        parsed.newContent,
+      );
       if (result.success && result.originalSection) {
         const proposal = createDiffProposal(
           "adoc",
           result.originalSection,
           result.replacedSection,
           explanation,
-          parsed.sectionTitle
+          parsed.sectionTitle,
         );
         return { replyText: explanation, proposal };
       }
@@ -250,7 +197,7 @@ IMPORTANT:
         original,
         parsed.newContent,
         explanation,
-        parsed.sectionTitle || "Full Document Update"
+        parsed.sectionTitle || "Full Document Update",
       );
       return { replyText: explanation, proposal };
     }
