@@ -35,6 +35,47 @@ h1:first-of-type {
   padding-bottom: 8px;
 }
 
+/* Contact Details Header Bar */
+.cv-contact-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 10px 0 16px 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.cv-contact-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.cv-contact-item a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.cv-contact-item a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.cv-contact-icon {
+  width: 13.5px;
+  height: 13.5px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  opacity: 0.75;
+}
+
 .lead {
   font-size: 14px;
   color: var(--text-muted);
@@ -122,6 +163,17 @@ code {
 
   h1:first-of-type {
     font-size: 22px;
+  }
+
+  .cv-contact-bar {
+    margin: 6px 0 12px 0;
+    font-size: 11px;
+    gap: 4px 12px;
+  }
+
+  .cv-contact-item a {
+    color: var(--text-muted) !important;
+    text-decoration: none !important;
   }
 
   h2 {
