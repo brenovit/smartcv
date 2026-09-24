@@ -71,9 +71,9 @@
       class="btn btn-primary"
       onclick={onExportPdf}
       disabled={isExporting}
-      title="Export PDF (via Paged.js + Print)"
+      title="Print / Save PDF (via Paged.js)"
     >
-      <span class="btn-icon">{isExporting ? "⏳" : "⬇️"}</span> {isExporting ? "Preparing..." : "Export PDF"}
+      <span class="btn-icon">{isExporting ? "⏳" : "🖨️"}</span> {isExporting ? "Preparing..." : "Print"}
     </button>
   </div>
 </header>

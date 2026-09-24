@@ -120,7 +120,6 @@
   <div class="pane-header">
     <div class="pane-title">Live Preview</div>
     <div class="preview-actions">
-      <button class="icon-btn" onclick={printDocument} title="Print document">🖨️ Print</button>
       <button class="icon-btn" onclick={onRefresh} title="Force refresh preview">🔄</button>
     </div>
   </div>

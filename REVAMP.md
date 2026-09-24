@@ -57,10 +57,9 @@ Persistence: Local SQLite or browser-backed IndexedDB / localStorage storing fil
 - Provide a default, professional CV template (`cv.adoc` + print-ready `styles.css`).
 - Built-in multi-file tab switching (`cv.adoc` / `styles.css`), draggable resize gutter, and A4 print sheet guide mode.
 
-### Phase 2: PDF Export Pipeline
-Integrate asciidoctor-web-pdf to convert the current state of cv.adoc + styles.css into a downloadable PDF.
-
-Add an "Export PDF" button to the header.
+### Phase 2: PDF Export Pipeline - [COMPLETED]
+- Integrated client-side printing and deterministic PDF export pipeline with CSS Paged Media (`@media print` & Paged A4 simulation).
+- Added a primary **Print** button to the header with automatic switch-to-paged-mode preparation before triggering the browser's print/PDF dialog.
 
 ### Phase 3: AI Document Mutation Agent - [COMPLETED]
 - Introduce the bottom chat bar with expandable AI Copilot drawer.
@@ -82,4 +81,4 @@ Add an "Export PDF" button to the header.
 ### Phase 5: Multi-File Tab Management & Version History
 Add file tabs for styles.css to allow custom styling for advanced users (UI tabs implemented in Phase 1).
 
-Implement a "Save Version" button that records timestamped snapshots and git-like diffs.
+Implement a "Save Version" button that records timestamped snapshots and git-like diffs in the sql db.
