@@ -30,6 +30,17 @@
       onClose();
     }
   }
+
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        if (node.parentNode) {
+          node.parentNode.removeChild(node);
+        }
+      },
+    };
+  }
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -37,14 +48,21 @@
 {#if isOpen}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="modal-backdrop" onclick={onClose}>
-    <div class="modal-card" onclick={(e) => e.stopPropagation()}>
+  <div class="modal-backdrop" use:portal onclick={onClose} role="presentation">
+    <div
+      class="modal-card"
+      onclick={(e) => e.stopPropagation()}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="voice-settings-title"
+      tabindex="-1"
+    >
       <div class="modal-header">
         <div class="modal-title-group">
           <span class="modal-icon">🎙️</span>
-          <h3>Voice, Whisper & Hands-Free Settings</h3>
+          <h3 id="voice-settings-title">Voice, Whisper & Hands-Free Settings</h3>
         </div>
-        <button class="modal-close-btn" onclick={onClose} title="Close">✕</button>
+        <button class="modal-close-btn" onclick={onClose} title="Close" aria-label="Close modal">✕</button>
       </div>
 
       <div class="modal-body">
@@ -180,7 +198,7 @@
     inset: 0;
     background: rgba(0, 0, 0, 0.7);
     backdrop-filter: blur(6px);
-    z-index: 100;
+    z-index: 1000;
     display: flex;
     align-items: center;
     justify-content: center;

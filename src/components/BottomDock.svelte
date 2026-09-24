@@ -2,7 +2,6 @@
   import type { AgentMessage, DiffProposal, LLMServerStatus } from "../agent/types";
   import type { VoiceRecorderState, VoiceSettings } from "../voice/types";
   import VoiceVisualizerBar from "./VoiceVisualizerBar.svelte";
-  import VoiceSettingsModal from "./VoiceSettingsModal.svelte";
 
   interface Props {
     serverStatus: LLMServerStatus;
@@ -25,6 +24,7 @@
     onSaveVoiceSettings: (settings: VoiceSettings) => void;
     onSpeakMessage: (text: string) => void;
     onStopSpeech: () => void;
+    onOpenVoiceSettings: () => void;
   }
 
   let {
@@ -48,11 +48,11 @@
     onSaveVoiceSettings,
     onSpeakMessage,
     onStopSpeech,
+    onOpenVoiceSettings,
   }: Props = $props();
 
   let promptText = $state("");
   let isDrawerOpen = $state(false);
-  let isVoiceModalOpen = $state(false);
   let chatContainerEl: HTMLElement | null = $state(null);
 
   let isRecording = $derived(voiceState === "recording");
@@ -106,7 +106,7 @@
   }
 
   function toggleVoiceSettings() {
-    isVoiceModalOpen = !isVoiceModalOpen;
+    onOpenVoiceSettings();
   }
 
   function toggleAutoSpeak() {
@@ -125,15 +125,6 @@
 </script>
 
 <footer class="bottom-dock-container" class:drawer-open={isDrawerOpen}>
-  <!-- Voice Settings Modal -->
-  <VoiceSettingsModal
-    isOpen={isVoiceModalOpen}
-    settings={voiceSettings}
-    {availableVoices}
-    onClose={() => (isVoiceModalOpen = false)}
-    onSave={onSaveVoiceSettings}
-  />
-
   <!-- Expandable AI Drawer -->
   {#if isDrawerOpen}
     <div class="copilot-drawer">

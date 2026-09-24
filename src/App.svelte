@@ -5,6 +5,7 @@
   import PreviewPane from "./components/PreviewPane.svelte";
   import BottomDock from "./components/BottomDock.svelte";
   import SaveVersionModal from "./components/SaveVersionModal.svelte";
+  import VoiceSettingsModal from "./components/VoiceSettingsModal.svelte";
   import VersionHistoryDrawer from "./components/VersionHistoryDrawer.svelte";
   import { AsciiDocCompiler } from "./compiler/asciidoc";
   import { DEFAULT_CV } from "./templates/defaultCv";
@@ -78,6 +79,7 @@
   let latestVersion = $state<CvVersion | null>(null);
   let activeVersionDetail = $state<CvVersion | null>(null);
   let isSaveModalOpen = $state(false);
+  let isVoiceSettingsModalOpen = $state(false);
   let isHistoryDrawerOpen = $state(false);
   let isLoadingDetail = $state(false);
   let toastMessage = $state<string | null>(null);
@@ -666,6 +668,7 @@
     onSaveVoiceSettings={handleSaveVoiceSettings}
     onSpeakMessage={handleSpeakMessage}
     onStopSpeech={handleStopSpeech}
+    onOpenVoiceSettings={() => (isVoiceSettingsModalOpen = true)}
   />
 
   <SaveVersionModal
@@ -674,6 +677,14 @@
     {dirtyState}
     onClose={() => (isSaveModalOpen = false)}
     onSave={handleSaveVersionSubmit}
+  />
+
+  <VoiceSettingsModal
+    isOpen={isVoiceSettingsModalOpen}
+    settings={voiceSettings}
+    {availableVoices}
+    onClose={() => (isVoiceSettingsModalOpen = false)}
+    onSave={handleSaveVoiceSettings}
   />
 
   <VersionHistoryDrawer
