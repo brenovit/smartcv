@@ -324,6 +324,30 @@ html {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.btn-reset-default {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 2px 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.btn-reset-default:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.btn-reset-default .reset-icon {
+  font-size: 10px;
+}
+
 .gutter {
   width: 5px;
   cursor: col-resize;
@@ -333,8 +357,10 @@ html {
 }
 
 .gutter:hover,
-.gutter.dragging {
+.gutter.dragging,
+.gutter:focus-visible {
   background: var(--accent-primary);
+  outline: none;
 }
 
 /* Live Preview Sheet & IFrame */

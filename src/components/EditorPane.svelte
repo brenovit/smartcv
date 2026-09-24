@@ -6,9 +6,10 @@
     currentTab: "adoc" | "css";
     value: string;
     onChange: (newValue: string) => void;
+    onResetDefault?: () => void;
   }
 
-  let { currentTab, value, onChange }: Props = $props();
+  let { currentTab, value, onChange, onResetDefault }: Props = $props();
 
   let containerEl: HTMLElement | null = $state(null);
   let adapter: MonacoEditorAdapter | null = null;
@@ -65,6 +66,16 @@
   <div class="pane-header">
     <div class="pane-title">{activeFileName}</div>
     <div class="editor-info">
+      {#if onResetDefault}
+        <button
+          class="btn-reset-default"
+          onclick={onResetDefault}
+          title="Replace {activeFileName} with default content"
+        >
+          <span class="reset-icon">🔄</span> Reset to Default
+        </button>
+        <span class="sep">•</span>
+      {/if}
       <span>{charCount}</span>
       <span class="sep">•</span>
       <span>{lineCount}</span>

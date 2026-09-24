@@ -244,6 +244,25 @@
     }
   }
 
+  function handleResetDefault() {
+    const isAdoc = currentTab === "adoc";
+    const docName = isAdoc ? "cv.adoc" : "styles.css";
+    if (confirm(`Are you sure you want to replace current ${docName} with default ${isAdoc ? "template" : "styles"}?`)) {
+      if (isAdoc) {
+        adocContent = DEFAULT_CV;
+        localStorage.setItem("smartcv_adoc", DEFAULT_CV);
+        editorPaneRef?.setValue(DEFAULT_CV);
+        scheduleCompile();
+        showToast("Reset cv.adoc to default template", "info");
+      } else {
+        cssContent = DEFAULT_STYLES;
+        localStorage.setItem("smartcv_css", DEFAULT_STYLES);
+        editorPaneRef?.setValue(DEFAULT_STYLES);
+        showToast("Reset styles.css to default styles", "info");
+      }
+    }
+  }
+
   function handleSelectTab(tab: "adoc" | "css") {
     currentTab = tab;
   }
@@ -529,6 +548,22 @@
     e.preventDefault();
   }
 
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === 'ArrowLeft') {
+      splitPercent = Math.max(20, splitPercent - 2);
+      editorPaneRef?.layout();
+      e.preventDefault();
+    } else if (e.key === 'ArrowRight') {
+      splitPercent = Math.min(80, splitPercent + 2);
+      editorPaneRef?.layout();
+      e.preventDefault();
+    } else if (e.key === 'Home') {
+      splitPercent = 50;
+      editorPaneRef?.layout();
+      e.preventDefault();
+    }
+  }
+
   function handleMouseMove(e: MouseEvent) {
     if (!isDragging) return;
     const newPercent = (e.clientX / window.innerWidth) * 100;
@@ -621,19 +656,26 @@
         {currentTab}
         value={activeEditorValue}
         onChange={handleEditorChange}
+        onResetDefault={handleResetDefault}
       />
     </div>
 
     <!-- Center Divider Gutter -->
-    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       class="gutter"
       class:dragging={isDragging}
       role="separator"
+      tabindex="0"
       aria-orientation="vertical"
-      aria-valuenow={splitPercent}
+      aria-valuenow={Math.round(splitPercent)}
+      aria-valuemin={20}
+      aria-valuemax={80}
+      aria-label="Resize workspace split"
       onmousedown={handleMouseDown}
-      title="Drag to resize"
+      onkeydown={handleKeyDown}
+      title="Drag or use arrow keys to resize"
     ></div>
 
     <PreviewPane
