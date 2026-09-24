@@ -148,6 +148,7 @@
 
   async function handleVoiceRecord() {
     isManualVoiceStopped = false;
+    if (continuousResumeTimer) clearTimeout(continuousResumeTimer);
     try {
       await voiceManager.startRecording();
     } catch (err: any) {
@@ -155,13 +156,17 @@
     }
   }
 
-  async function handleStopVoiceRecord() {
+  async function handleUserStopVoiceRecord() {
+    isManualVoiceStopped = true;
+    if (continuousResumeTimer) clearTimeout(continuousResumeTimer);
+    await handleStopVoiceRecord(true);
+  }
+
+  async function handleStopVoiceRecord(isUserManualStop: boolean = false) {
     try {
       const transcript = await voiceManager.stopAndTranscribe();
       if (!transcript || !transcript.trim()) {
-        if (voiceSettings.continuousListening && !isManualVoiceStopped) {
-          scheduleContinuousResume(600);
-        }
+        // No speech detected — stop cleanly without error
         return;
       }
 
@@ -188,7 +193,7 @@
           if (voiceSettings.autoSpeak) {
             await voiceManager.speakReply("Changes accepted and applied.");
           }
-          if (voiceSettings.continuousListening) {
+          if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
             scheduleContinuousResume(400);
           }
           return;
@@ -207,7 +212,7 @@
           if (voiceSettings.autoSpeak) {
             await voiceManager.speakReply("Proposal discarded.");
           }
-          if (voiceSettings.continuousListening) {
+          if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
             scheduleContinuousResume(400);
           }
           return;
@@ -217,22 +222,23 @@
       // If regular instruction / change prompt
       if (voiceSettings.autoSubmit) {
         await handleSendPrompt(trimmedText);
-        if (voiceSettings.continuousListening) {
+        if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
           scheduleContinuousResume(800);
         }
       } else {
         bottomDockRef?.setPromptInput(trimmedText);
       }
     } catch (err: any) {
-      const errorMsg: AgentMessage = {
-        id: `err-${Date.now()}`,
-        role: "assistant",
-        content: `❌ Voice error: ${err?.message || "Could not transcribe audio"}.`,
-        timestamp: Date.now(),
-      };
-      messages = [...messages, errorMsg];
-      if (voiceSettings.continuousListening && !isManualVoiceStopped) {
-        scheduleContinuousResume(1200);
+      console.warn("Voice transcription warning:", err);
+      // Only display message if there was a real error (not empty speech)
+      if (err?.message && !err.message.includes("No speech")) {
+        const errorMsg: AgentMessage = {
+          id: `err-${Date.now()}`,
+          role: "assistant",
+          content: `❌ Voice error: ${err.message}.`,
+          timestamp: Date.now(),
+        };
+        messages = [...messages, errorMsg];
       }
     }
   }
@@ -481,7 +487,7 @@
     {voiceSettings}
     {availableVoices}
     onVoiceRecord={handleVoiceRecord}
-    onStopVoiceRecord={handleStopVoiceRecord}
+    onStopVoiceRecord={handleUserStopVoiceRecord}
     onCancelVoiceRecord={handleCancelVoiceRecord}
     onSendPrompt={handleSendPrompt}
     onApplyProposal={handleApplyProposal}

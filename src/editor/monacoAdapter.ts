@@ -4,18 +4,22 @@ import { EditorAdapter } from "./adapter";
 // Register custom AsciiDoc language tokens in Monaco
 monaco.languages.register({ id: "asciidoc" });
 monaco.languages.setMonarchTokensProvider("asciidoc", {
+  brackets: [
+    { open: "[", close: "]", token: "delimiter.square" },
+    { open: "(", close: ")", token: "delimiter.parenthesis" },
+  ],
   tokenizer: {
     root: [
-      [/^(=+)\s+(.*)$/, ["keyword", "type.identifier"]], // Section titles: = Title, == Subtitle
-      [/^\[.*\]$/, "annotation"],                         // Block attributes: [source,json]
-      [/^\.[^.\s].*$/, "string.quote"],                   // Block title: .Code block
-      [/^:[\w-]+:.*$/, "variable"],                       // Document attributes: :doctype:
-      [/^\s*\*+\s+/, "keyword"],                          // Unordered list
-      [/^\s*\.+\s+/, "keyword"],                          // Ordered list
-      [/\*([^*]+)\*/, "strong"],                          // *bold*
-      [/_([^_]+)_/, "emphasis"],                          // _italic_
-      [/`([^`]+)`/, "variable.predefined"],               // `monospace`
-      [/https?:\/\/[^\s\[]+/, "link"],                    // Links
+      [/^(=+)(\s+)(.*)$/, ["keyword", "white", "type.identifier"]], // Section titles
+      [/^\[[^\]]*\]$/, "annotation"],                               // Block attributes
+      [/^\.[^.\s].*$/, "string.quote"],                             // Block title
+      [/^:[\w-]+:.*$/, "variable"],                                 // Document attributes
+      [/^\s*\*+\s+/, "keyword"],                                    // Unordered list
+      [/^\s*\.+\s+/, "keyword"],                                    // Ordered list
+      [/\*[^*]+\*/, "strong"],                                      // *bold*
+      [/_[^_]+_/, "emphasis"],                                      // _italic_
+      [/`[^`]+`/, "variable.predefined"],                           // `monospace`
+      [/https?:\/\/\S+/, "link"],                                   // Links
     ],
   },
 });

@@ -30,6 +30,9 @@ export class VoiceManager {
   public silenceSecondsRemaining: number | null = null;
   public lastError: string = "";
 
+  private lastTextReceivedTime: number = 0;
+  private inactivityCheckInterval: ReturnType<typeof setInterval> | null = null;
+
   private onStateChangeListeners: Array<(state: VoiceRecorderState) => void> = [];
   private onVisualizerListeners: Array<(data: AudioVisualizerData) => void> = [];
   private onInterimListeners: Array<(text: string) => void> = [];
@@ -93,7 +96,7 @@ export class VoiceManager {
   }
 
   /**
-   * Start recording audio with silence detection
+   * Start recording audio with text-inactivity auto-send detection
    */
   public async startRecording(): Promise<void> {
     if (this.recorder.isRecording) return;
@@ -102,34 +105,72 @@ export class VoiceManager {
     this.interimTranscript = "";
     this.lastError = "";
     this.silenceSecondsRemaining = null;
+    this.lastTextReceivedTime = 0;
     this.setState("recording");
+
+    const timeoutMs = (this.settings.silenceTimeoutSeconds || 3) * 1000;
 
     // Start WebSpeech listener in parallel for real-time live preview of words
     if (this.webSpeech.isSupported) {
-      this.webSpeech.start((text) => {
-        this.interimTranscript = text;
-        this.recorder.reportSpeechActivity();
-        this.notifyInterim(text);
-      });
-    }
-
-    const silenceTimeoutMs = (this.settings.silenceTimeoutSeconds || 3) * 1000;
-
-    try {
-      await this.recorder.start(
-        (data) => {
-          this.visualizerVolume = data.volume;
-          this.visualizerFrequencies = data.frequencies;
-          this.silenceSecondsRemaining = data.silenceSecondsRemaining;
-          this.notifyVisualizer(data);
+      this.webSpeech.start(
+        (text) => {
+          const trimmed = text.trim();
+          if (trimmed && trimmed !== this.interimTranscript) {
+            this.interimTranscript = trimmed;
+            this.lastTextReceivedTime = Date.now();
+            this.notifyInterim(trimmed);
+          }
         },
         () => {
-          // Triggered when silence timeout elapsed
-          this.notifySilenceTrigger();
-        },
-        silenceTimeoutMs
+          this.lastTextReceivedTime = Date.now();
+        }
       );
+    }
+
+    // Periodic check for text inactivity (whenever user stops adding new text for timeoutSeconds, auto-send!)
+    if (this.inactivityCheckInterval) clearInterval(this.inactivityCheckInterval);
+    this.inactivityCheckInterval = setInterval(() => {
+      if (this.state !== "recording") {
+        if (this.inactivityCheckInterval) {
+          clearInterval(this.inactivityCheckInterval);
+          this.inactivityCheckInterval = null;
+        }
+        return;
+      }
+
+      if (this.interimTranscript && this.lastTextReceivedTime > 0) {
+        const elapsed = Date.now() - this.lastTextReceivedTime;
+        const remainingMs = Math.max(0, timeoutMs - elapsed);
+        this.silenceSecondsRemaining = Math.max(1, Math.ceil(remainingMs / 1000));
+
+        if (elapsed >= timeoutMs) {
+          // Inactivity timeout reached with captured text — trigger auto send!
+          this.silenceSecondsRemaining = 0;
+          if (this.inactivityCheckInterval) {
+            clearInterval(this.inactivityCheckInterval);
+            this.inactivityCheckInterval = null;
+          }
+          this.notifySilenceTrigger();
+        }
+      } else {
+        this.silenceSecondsRemaining = null;
+      }
+    }, 100);
+
+    try {
+      await this.recorder.start((data) => {
+        this.visualizerVolume = data.volume;
+        this.visualizerFrequencies = data.frequencies;
+        this.notifyVisualizer({
+          ...data,
+          silenceSecondsRemaining: this.silenceSecondsRemaining,
+        });
+      });
     } catch (err: any) {
+      if (this.inactivityCheckInterval) {
+        clearInterval(this.inactivityCheckInterval);
+        this.inactivityCheckInterval = null;
+      }
       this.webSpeech.cancel();
       this.lastError = err?.message || "Failed to start microphone recording.";
       this.setState("error");
@@ -141,6 +182,11 @@ export class VoiceManager {
    * Stop recording, transcribe speech via Whisper or WebSpeech, and return final transcript
    */
   public async stopAndTranscribe(): Promise<string> {
+    if (this.inactivityCheckInterval) {
+      clearInterval(this.inactivityCheckInterval);
+      this.inactivityCheckInterval = null;
+    }
+
     if (!this.recorder.isRecording) return "";
 
     this.setState("transcribing");
@@ -151,18 +197,27 @@ export class VoiceManager {
       fallbackText = this.webSpeech.stop();
     }
 
+    const capturedText = fallbackText || this.interimTranscript;
+
     try {
       const audioBlob = await this.recorder.stop();
       const result = await this.transcription.transcribeAudio(
         audioBlob,
         this.settings,
-        fallbackText || this.interimTranscript
+        capturedText
       );
 
       this.setState("idle");
       this.interimTranscript = "";
       return result.text;
     } catch (err: any) {
+      // If full transcription threw but we have the live interim text, return that directly
+      if (capturedText && capturedText.trim()) {
+        this.setState("idle");
+        this.interimTranscript = "";
+        return capturedText.trim();
+      }
+
       this.lastError = err?.message || "Transcription failed.";
       this.setState("error");
       throw err;
@@ -173,6 +228,10 @@ export class VoiceManager {
    * Cancel recording without processing
    */
   public cancelRecording(): void {
+    if (this.inactivityCheckInterval) {
+      clearInterval(this.inactivityCheckInterval);
+      this.inactivityCheckInterval = null;
+    }
     if (this.webSpeech.isListening) {
       this.webSpeech.cancel();
     }

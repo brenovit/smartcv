@@ -60,9 +60,12 @@ export class TranscriptionService {
       };
     }
 
-    throw new Error(
-      "No speech could be transcribed. Please check microphone input or ensure your local Whisper/Ollama server is active."
-    );
+    // Return empty transcript cleanly if no speech was detected
+    return {
+      text: "",
+      source: "web-speech",
+      durationMs: Date.now() - startTime,
+    };
   }
 
   /**
@@ -115,13 +118,14 @@ export class TranscriptionService {
 }
 
 /**
- * Realtime Web Speech Recognition listener (for instant streaming fallback)
+ * Realtime Web Speech Recognition listener (for instant streaming fallback and activity tracking)
  */
 export class WebSpeechRecognizer {
   private recognition: any = null;
   private isListeningState: boolean = false;
   private accumulatedText: string = "";
   private onInterimCallback: ((text: string) => void) | null = null;
+  private onActivityCallback: (() => void) | null = null;
 
   public get isSupported(): boolean {
     return typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -131,71 +135,92 @@ export class WebSpeechRecognizer {
     return this.isListeningState;
   }
 
-  public start(onInterim?: (text: string) => void): void {
-    if (!this.isSupported || this.isListeningState) return;
+  public start(onInterim?: (text: string) => void, onActivity?: () => void): void {
+    if (!this.isSupported) return;
 
     this.accumulatedText = "";
     this.onInterimCallback = onInterim || null;
+    this.onActivityCallback = onActivity || null;
+    this.isListeningState = true;
 
-    const SpeechRecognitionClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    this.recognition = new SpeechRecognitionClass();
-    this.recognition.continuous = true;
-    this.recognition.interimResults = true;
-    this.recognition.lang = navigator.language || "en-US";
+    this.initRecognition();
+  }
 
-    this.recognition.onresult = (event: any) => {
-      let finalStr = "";
-      let interimStr = "";
-
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) {
-          finalStr += event.results[i][0].transcript;
-        } else {
-          interimStr += event.results[i][0].transcript;
-        }
-      }
-
-      if (finalStr) {
-        this.accumulatedText += (this.accumulatedText ? " " : "") + finalStr;
-      }
-
-      const current = (this.accumulatedText + " " + interimStr).trim();
-      if (this.onInterimCallback) {
-        this.onInterimCallback(current);
-      }
-    };
-
-    this.recognition.onerror = (e: any) => {
-      console.warn("WebSpeech recognition error:", e);
-    };
+  private initRecognition(): void {
+    if (!this.isSupported || !this.isListeningState) return;
 
     try {
+      const SpeechRecognitionClass = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      this.recognition = new SpeechRecognitionClass();
+      this.recognition.continuous = true;
+      this.recognition.interimResults = true;
+      this.recognition.lang = navigator.language || "en-US";
+
+      this.recognition.onresult = (event: any) => {
+        let finalStr = "";
+        let interimStr = "";
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalStr += event.results[i][0].transcript;
+          } else {
+            interimStr += event.results[i][0].transcript;
+          }
+        }
+
+        if (finalStr) {
+          this.accumulatedText += (this.accumulatedText ? " " : "") + finalStr;
+        }
+
+        const current = (this.accumulatedText + " " + interimStr).trim();
+        if (this.onActivityCallback) {
+          this.onActivityCallback();
+        }
+        if (this.onInterimCallback) {
+          this.onInterimCallback(current);
+        }
+      };
+
+      this.recognition.onerror = (e: any) => {
+        if (e.error !== "no-speech") {
+          console.warn("WebSpeech recognition error:", e);
+        }
+      };
+
+      this.recognition.onend = () => {
+        // If still in listening state (e.g. browser timed out after quiet period), auto-restart
+        if (this.isListeningState) {
+          try {
+            this.recognition.start();
+          } catch (_) {}
+        }
+      };
+
       this.recognition.start();
-      this.isListeningState = true;
     } catch (e) {
       console.warn("Could not start WebSpeech recognition:", e);
     }
   }
 
   public stop(): string {
-    if (this.recognition && this.isListeningState) {
+    this.isListeningState = false;
+    if (this.recognition) {
       try {
         this.recognition.stop();
       } catch (_) {}
     }
-    this.isListeningState = false;
     const text = this.accumulatedText.trim();
     this.accumulatedText = "";
     return text;
   }
 
   public cancel(): void {
-    if (this.recognition && this.isListeningState) {
+    this.isListeningState = false;
+    if (this.recognition) {
       try {
         this.recognition.abort();
       } catch (_) {}
     }
-    this.isListeningState = false;
     this.accumulatedText = "";
   }
 }

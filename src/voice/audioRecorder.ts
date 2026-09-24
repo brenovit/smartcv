@@ -3,12 +3,11 @@ import { encodeWav, resampleAudioBuffer } from "./wavEncoder";
 export interface AudioVisualizerData {
   volume: number; // 0 to 1
   frequencies: Uint8Array;
-  isSilent: boolean;
-  silenceSecondsRemaining: number | null;
+  isSilent?: boolean;
+  silenceSecondsRemaining?: number | null;
 }
 
 export type VisualizerCallback = (data: AudioVisualizerData) => void;
-export type SilenceTimeoutCallback = () => void;
 
 export class AudioRecorder {
   private mediaStream: MediaStream | null = null;
@@ -19,16 +18,8 @@ export class AudioRecorder {
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private animationFrameId: number | null = null;
   private onVisualizerData: VisualizerCallback | null = null;
-  private onSilenceTimeoutCallback: SilenceTimeoutCallback | null = null;
   private isRecordingState: boolean = false;
   private startTime: number = 0;
-
-  // Silence / VAD State
-  private silenceTimeoutMs: number = 3000;
-  private hasDetectedSpeech: boolean = false;
-  private silenceStartTime: number | null = null;
-  private speechVolumeThreshold: number = 0.04;
-  private silenceVolumeThreshold: number = 0.03;
 
   public get isRecording(): boolean {
     return this.isRecordingState;
@@ -40,20 +31,12 @@ export class AudioRecorder {
   }
 
   /**
-   * Start recording audio from user microphone with real-time analysis & silence timeout
+   * Start recording audio from user microphone with real-time spectrum analysis
    */
-  public async start(
-    onVisualizer?: VisualizerCallback,
-    onSilenceTimeout?: SilenceTimeoutCallback,
-    silenceTimeoutMs: number = 3000
-  ): Promise<void> {
+  public async start(onVisualizer?: VisualizerCallback): Promise<void> {
     if (this.isRecordingState) return;
 
     this.onVisualizerData = onVisualizer || null;
-    this.onSilenceTimeoutCallback = onSilenceTimeout || null;
-    this.silenceTimeoutMs = silenceTimeoutMs;
-    this.hasDetectedSpeech = false;
-    this.silenceStartTime = null;
     this.audioChunks = [];
 
     try {
@@ -99,20 +82,12 @@ export class AudioRecorder {
       this.isRecordingState = true;
       this.startTime = Date.now();
 
-      // Start visualization and VAD loop
+      // Start visualization loop
       this.startVisualizerLoop();
     } catch (err: any) {
       this.cleanup();
       throw new Error(`Microphone access error: ${err?.message || "Failed to access microphone."}`);
     }
-  }
-
-  /**
-   * Reset the silence timer (e.g. when WebSpeech receives a new word)
-   */
-  public reportSpeechActivity(): void {
-    this.hasDetectedSpeech = true;
-    this.silenceStartTime = null;
   }
 
   /**
@@ -193,43 +168,10 @@ export class AudioRecorder {
       const avg = sum / dataArray.length;
       const normalizedVolume = Math.min(1, avg / 128);
 
-      // Voice Activity Detection (VAD) & Silence Logic
-      let isSilent = true;
-      let silenceSecondsRemaining: number | null = null;
-      const now = Date.now();
-
-      if (normalizedVolume >= this.speechVolumeThreshold) {
-        // User is currently speaking
-        this.hasDetectedSpeech = true;
-        this.silenceStartTime = null;
-        isSilent = false;
-      } else if (this.hasDetectedSpeech && normalizedVolume <= this.silenceVolumeThreshold) {
-        // Silence detected after speech
-        isSilent = true;
-        if (this.silenceStartTime === null) {
-          this.silenceStartTime = now;
-        }
-
-        const elapsedSilence = now - this.silenceStartTime;
-        const remainingMs = Math.max(0, this.silenceTimeoutMs - elapsedSilence);
-        silenceSecondsRemaining = Math.ceil(remainingMs / 1000);
-
-        // Check if silence timeout reached
-        if (elapsedSilence >= this.silenceTimeoutMs) {
-          this.silenceStartTime = null;
-          if (this.onSilenceTimeoutCallback) {
-            this.onSilenceTimeoutCallback();
-            return;
-          }
-        }
-      }
-
       if (this.onVisualizerData) {
         this.onVisualizerData({
           volume: normalizedVolume,
           frequencies: dataArray,
-          isSilent,
-          silenceSecondsRemaining,
         });
       }
 
@@ -242,8 +184,6 @@ export class AudioRecorder {
   private cleanup(): void {
     this.isRecordingState = false;
     this.startTime = 0;
-    this.silenceStartTime = null;
-    this.hasDetectedSpeech = false;
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);

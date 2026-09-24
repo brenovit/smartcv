@@ -1,7 +1,4 @@
 <script lang="ts">
-  import { renderPagedCv } from "../export/pagedExporter";
-  import { PAGED_PREVIEW_STYLES } from "../export/pagedStyles";
-
   interface Props {
     isPagedMode: boolean;
     compiledHtml: string;
@@ -22,7 +19,7 @@
     }
   }
 
-  async function updateIframe() {
+  function updateIframe() {
     if (!iframeEl?.contentWindow) return;
 
     const currentPass = ++renderPass;
@@ -36,53 +33,65 @@
       return;
     }
 
-    if (isPagedMode) {
-      try {
-        doc.open();
-        doc.write(`<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <style>
-    ${PAGED_PREVIEW_STYLES}
-    ${cssContent}
-  </style>
-</head>
-<body style="background: #0b0f19; margin: 0; padding: 20px 0;">
-  <div id="paged-output-root"></div>
-</body>
-</html>`);
-        doc.close();
-
-        const outputRoot = doc.getElementById("paged-output-root");
-        if (outputRoot) {
-          await renderPagedCv(compiledHtml, cssContent, outputRoot);
+    const pageCss = isPagedMode
+      ? `
+        html {
+          background: #0b0f19;
+          min-height: 100%;
+          padding: 0;
+          margin: 0;
         }
-      } catch (pagedErr: any) {
-        if (currentPass !== renderPass) return;
-        console.warn("Paged.js preview fallback:", pagedErr);
-        doc.open();
-        doc.write(`<!DOCTYPE html><html><head><style>${cssContent}</style></head><body style="background: #ffffff; margin: 0;">${compiledHtml}</body></html>`);
-        doc.close();
-      }
-    } else {
-      doc.open();
-      doc.write(`<!DOCTYPE html>
-<html>
+        body {
+          width: 210mm;
+          min-height: 297mm;
+          margin: 20px auto;
+          padding: 20mm 20mm;
+          background: #ffffff;
+          box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+          border-radius: 3px;
+          box-sizing: border-box;
+        }
+        @media print {
+          html, body {
+            background: transparent !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            width: auto !important;
+            min-height: auto !important;
+          }
+        }
+      `
+      : `
+        html {
+          background: #ffffff;
+          min-height: 100%;
+        }
+        body {
+          max-width: 900px;
+          margin: 0 auto;
+          padding: 32px 40px;
+          background: #ffffff;
+          box-sizing: border-box;
+        }
+      `;
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="en">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <style>
+    ${pageCss}
     ${cssContent}
   </style>
 </head>
-<body style="background: #ffffff; margin: 0;">
+<body>
   ${compiledHtml}
 </body>
 </html>`);
-      doc.close();
-    }
+    doc.close();
 
     if (currentPass !== renderPass) return;
 
