@@ -145,7 +145,7 @@ code {
 /* Print & Paged Media Specific Rules */
 @page {
   size: A4 portrait;
-  margin: 18mm 18mm 18mm 18mm;
+  margin: 0;
   @bottom-right {
     content: counter(page) " / " counter(pages);
     font-family: 'Inter', sans-serif;
@@ -156,7 +156,7 @@ code {
 
 @media print {
   body {
-    padding: 0;
+    padding: 16mm 18mm;
     font-size: 12px;
     background: transparent;
   }

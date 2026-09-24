@@ -128,9 +128,19 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title></title>
   <style>
     ${pageCss}
     ${cssContent}
+    @media print {
+      @page {
+        margin: 0 !important;
+      }
+      body {
+        padding: 16mm 18mm !important;
+        margin: 0 !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -138,6 +148,9 @@
 </body>
 </html>`);
     doc.close();
+    try {
+      doc.title = "";
+    } catch (_) {}
 
     if (currentPass !== renderPass) return;
 
