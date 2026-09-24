@@ -24,8 +24,8 @@
 
 <header class="top-bar">
   <div class="brand-group">
-    <div class="brand-badge">SmartCV</div>
-    <span class="brand-title">Studio</span>
+    <div class="brand-badge" style="padding: 4px;"><img src="/favicon.svg" alt="SmartCV Icon" width="18" height="18" style="display: block;" /></div>
+    <span class="brand-title">SmartCV</span>
     <span
       class="status-indicator"
       class:compiling={compileStatus === "Compiling..."}
