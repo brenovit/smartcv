@@ -78,7 +78,25 @@ Persistence: Local SQLite or browser-backed IndexedDB / localStorage storing fil
 - Added concise text-to-speech audio feedback (`SpeechSynthesizer`) compliant with max-2-sentence conversational guidelines.
 - Configurable Voice & Whisper settings modal for silence timer, continuous listening, STT endpoints, speech speed, voice choices, and auto-speak toggle.
 
-### Phase 5: Multi-File Tab Management & Version History
-Add file tabs for styles.css to allow custom styling for advanced users (UI tabs implemented in Phase 1).
-
-Implement a "Save Version" button that records timestamped snapshots and git-like diffs in the sql db.
+### Phase 5: Multi-File Tab Management & Version History - [COMPLETED]
+- **Multi-File Tab Management**:
+  - Full tab switching between `cv.adoc` (AsciiDoc resume content) and `styles.css` (custom design stylesheet) with automatic Monaco Editor language mode switching (`asciidoc` / `css`).
+  - Real-time unsaved changes / dirty state tracking (`●` dot indicator) on file tabs and the Save Version action button.
+- **SQLite Database Persistence (`career.db`)**:
+  - Implemented server-side SQLite storage engine (`server/versionDb.ts`) using `better-sqlite3` persisting to `career.db` in `cv_versions` table.
+  - Attached custom Vite middleware plugin (`server/versionPlugin.ts`) serving `/api/versions` (list, detail, create, delete, latest).
+  - Resilient client-side fallback storage (`src/versioning/versionService.ts`) with automatic local sync.
+- **Git-Style Unified Diff Engine (`src/versioning/diffEngine.ts`)**:
+  - Calculates line-by-line unified diffs with standard hunk headers (`@@ -old,count +new,count @@`), additions (`+`), and deletions (`-`).
+  - Computes additions/deletions statistics per file (`cv.adoc` and `styles.css`).
+  - Structured diff parser for color-coded, line-numbered visual diff rendering.
+- **Save Version Modal (`src/components/SaveVersionModal.svelte`)**:
+  - One-click and keyboard shortcut (`Cmd+S` / `Ctrl+S`) snapshot modal.
+  - Auto-suggests version tags (e.g., `v1.0`, `v1.1`), displays real-time diff preview stats, and supports custom commit messages.
+- **Version History Drawer (`src/components/VersionHistoryDrawer.svelte`)**:
+  - Slide-over timeline drawer showing all saved snapshots with timestamp, commit message, and file change pills.
+  - Interactive multi-tab diff viewer (`cv.adoc Git Diff`, `styles.css Git Diff`, `Raw cv.adoc`, `Raw styles.css`).
+  - One-click **[↺ Restore Snapshot]** reverting both content and styling with live preview recompilation.
+  - Delete and clipboard copy actions.
+- **Voice Loop & Hands-Free Integration**:
+  - Voice commands to open the save modal ("save version", "save snapshot") or open history ("show history", "version history").

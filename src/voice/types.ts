@@ -22,7 +22,7 @@ export interface TranscriptionResult {
   durationMs?: number;
 }
 
-export type VoiceCommandType = "accept" | "reject" | "mutation";
+export type VoiceCommandType = "accept" | "reject" | "save_version" | "open_history" | "mutation";
 
 export interface ParsedVoiceCommand {
   type: VoiceCommandType;

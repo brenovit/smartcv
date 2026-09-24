@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { versionPlugin } from "./server/versionPlugin.ts";
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), versionPlugin()],
   build: {
     outDir: "dist",
     emptyOutDir: true,

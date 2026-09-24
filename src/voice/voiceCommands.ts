@@ -44,6 +44,35 @@ export function parseVoiceCommand(
     }
   }
 
+  // Versioning voice commands
+  const saveVersionPatterns = [
+    /^(save version|save a version|save snapshot|create snapshot|save my version|save changes|commit version)$/i,
+    /^please (save version|save a version|save snapshot|create snapshot)$/i,
+  ];
+
+  for (const pattern of saveVersionPatterns) {
+    if (pattern.test(clean)) {
+      return {
+        type: "save_version",
+        rawText: transcript,
+      };
+    }
+  }
+
+  const openHistoryPatterns = [
+    /^(open history|show history|view history|version history|show version history|open version history)$/i,
+    /^please (show|open|view) (the )?history$/i,
+  ];
+
+  for (const pattern of openHistoryPatterns) {
+    if (pattern.test(clean)) {
+      return {
+        type: "open_history",
+        rawText: transcript,
+      };
+    }
+  }
+
   // If starts with "change ..." or contains modifications, or general prompt
   return {
     type: "mutation",

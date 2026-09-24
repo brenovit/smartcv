@@ -4,12 +4,15 @@
   import EditorPane from "./components/EditorPane.svelte";
   import PreviewPane from "./components/PreviewPane.svelte";
   import BottomDock from "./components/BottomDock.svelte";
+  import SaveVersionModal from "./components/SaveVersionModal.svelte";
+  import VersionHistoryDrawer from "./components/VersionHistoryDrawer.svelte";
   import { AsciiDocCompiler } from "./compiler/asciidoc";
   import { DEFAULT_CV } from "./templates/defaultCv";
   import { DEFAULT_STYLES } from "./templates/defaultStyles";
   import { CopilotClient } from "./agent/copilot";
   import { VoiceManager } from "./voice/voiceManager";
   import { parseVoiceCommand } from "./voice/voiceCommands";
+  import { VersionService } from "./versioning/versionService";
   import type {
     AgentMessage,
     DiffProposal,
@@ -19,6 +22,11 @@
     VoiceRecorderState,
     VoiceSettings,
   } from "./voice/types";
+  import type {
+    CvVersion,
+    CvVersionSummary,
+    DirtyState,
+  } from "./versioning/types";
 
   let currentTab = $state<"adoc" | "css">("adoc");
   let adocContent = $state(localStorage.getItem("smartcv_adoc") || DEFAULT_CV);
@@ -64,12 +72,143 @@
   let compileRequestId = 0;
   let continuousResumeTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // Version History State (Phase 5)
+  const versionService = new VersionService();
+  let versions = $state<CvVersionSummary[]>([]);
+  let latestVersion = $state<CvVersion | null>(null);
+  let activeVersionDetail = $state<CvVersion | null>(null);
+  let isSaveModalOpen = $state(false);
+  let isHistoryDrawerOpen = $state(false);
+  let isLoadingDetail = $state(false);
+  let toastMessage = $state<string | null>(null);
+  let toastType = $state<"info" | "success">("success");
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  let dirtyState = $derived(
+    versionService.checkDirtyState(adocContent, cssContent, latestVersion),
+  );
+  let suggestedTag = $derived(`v1.${versions.length}`);
+
   let activeEditorValue = $derived(
     currentTab === "adoc" ? adocContent : cssContent,
   );
 
   async function checkServer() {
     serverStatus = await copilot.checkStatus();
+  }
+
+  function showToast(msg: string, type: "info" | "success" = "success") {
+    toastMessage = msg;
+    toastType = type;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastMessage = null;
+    }, 3500);
+  }
+
+  async function loadVersions() {
+    try {
+      const list = await versionService.fetchVersions();
+      versions = list;
+      const latest = await versionService.getLatestVersion();
+      latestVersion = latest;
+      // If table is completely empty, initialize baseline
+      if (list.length === 0) {
+        const initial = await versionService.saveVersion({
+          tag: "v1.0",
+          message: "Initial resume and styles baseline",
+          adocContent,
+          cssContent,
+        });
+        versions = await versionService.fetchVersions();
+        latestVersion = initial;
+      }
+    } catch (e) {
+      console.warn("Could not load initial versions:", e);
+    }
+  }
+
+  function handleSaveVersionClick() {
+    isSaveModalOpen = true;
+  }
+
+  async function handleSaveVersionSubmit(tag: string, message: string) {
+    try {
+      const saved = await versionService.saveVersion({
+        tag,
+        message,
+        adocContent,
+        cssContent,
+      });
+      versions = await versionService.fetchVersions();
+      latestVersion = saved;
+      activeVersionDetail = saved;
+      isSaveModalOpen = false;
+      showToast(`Snapshot ${saved.tag} saved to career.db!`, "success");
+      if (voiceSettings.autoSpeak) {
+        await voiceManager.speakReply(`Snapshot ${saved.tag} saved.`);
+      }
+    } catch (e: any) {
+      alert(`Failed to save version: ${e?.message || "Unknown error"}`);
+    }
+  }
+
+  function handleOpenHistory() {
+    isHistoryDrawerOpen = true;
+    if (!activeVersionDetail && versions.length > 0) {
+      handleSelectVersion(versions[0].id);
+    }
+  }
+
+  async function handleSelectVersion(id: number) {
+    isLoadingDetail = true;
+    try {
+      const detail = await versionService.getVersion(id);
+      activeVersionDetail = detail;
+    } finally {
+      isLoadingDetail = false;
+    }
+  }
+
+  async function handleRestoreVersion(version: CvVersion) {
+    adocContent = version.adocContent;
+    cssContent = version.cssContent;
+    localStorage.setItem("smartcv_adoc", version.adocContent);
+    localStorage.setItem("smartcv_css", version.cssContent);
+
+    if (currentTab === "adoc") {
+      editorPaneRef?.setValue(version.adocContent);
+    } else {
+      editorPaneRef?.setValue(version.cssContent);
+    }
+
+    scheduleCompile();
+    latestVersion = version;
+    isHistoryDrawerOpen = false;
+    showToast(`Restored snapshot ${version.tag}!`, "success");
+
+    if (voiceSettings.autoSpeak) {
+      await voiceManager.speakReply(`Restored snapshot ${version.tag}.`);
+    }
+  }
+
+  async function handleDeleteVersion(id: number) {
+    const success = await versionService.deleteVersion(id);
+    if (success) {
+      versions = await versionService.fetchVersions();
+      if (activeVersionDetail?.id === id) {
+        activeVersionDetail = versions.length > 0 ? await versionService.getVersion(versions[0].id) : null;
+      }
+      latestVersion = await versionService.getLatestVersion();
+      showToast("Snapshot deleted.", "info");
+    }
+  }
+
+  function handleGlobalKeydown(e: KeyboardEvent) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      handleSaveVersionClick();
+    }
   }
 
   async function compileDoc() {
@@ -112,7 +251,7 @@
   }
 
   function handleSaveVersion() {
-    alert("Multi-file version snapshots are scheduled for Phase 5!");
+    handleSaveVersionClick();
   }
 
   async function handleExportPdf() {
@@ -177,43 +316,68 @@
         (m) => m.proposal && !m.proposal.applied && !m.proposal.rejected
       );
 
-      if (voiceSettings.enableVoiceCommands && pendingMsg && pendingMsg.proposal) {
-        const cmd = parseVoiceCommand(trimmedText, true);
+      if (voiceSettings.enableVoiceCommands) {
+        if (pendingMsg && pendingMsg.proposal) {
+          const cmd = parseVoiceCommand(trimmedText, true);
 
-        if (cmd.type === "accept") {
-          handleApplyProposal(pendingMsg.proposal);
-          const confirmMsg: AgentMessage = {
-            id: `asst-${Date.now()}`,
-            role: "assistant",
-            content: `✓ Applied proposed changes to ${pendingMsg.proposal.targetFile === "adoc" ? "cv.adoc" : "styles.css"} on your voice command.`,
-            timestamp: Date.now(),
-          };
-          messages = [...messages, confirmMsg];
+          if (cmd.type === "accept") {
+            handleApplyProposal(pendingMsg.proposal);
+            const confirmMsg: AgentMessage = {
+              id: `asst-${Date.now()}`,
+              role: "assistant",
+              content: `✓ Applied proposed changes to ${pendingMsg.proposal.targetFile === "adoc" ? "cv.adoc" : "styles.css"} on your voice command.`,
+              timestamp: Date.now(),
+            };
+            messages = [...messages, confirmMsg];
 
+            if (voiceSettings.autoSpeak) {
+              await voiceManager.speakReply("Changes accepted and applied.");
+            }
+            if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
+              scheduleContinuousResume(400);
+            }
+            return;
+          }
+
+          if (cmd.type === "reject") {
+            handleRejectProposal(pendingMsg.proposal);
+            const discardMsg: AgentMessage = {
+              id: `asst-${Date.now()}`,
+              role: "assistant",
+              content: `✕ Discarded proposed changes on your voice command.`,
+              timestamp: Date.now(),
+            };
+            messages = [...messages, discardMsg];
+
+            if (voiceSettings.autoSpeak) {
+              await voiceManager.speakReply("Proposal discarded.");
+            }
+            if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
+              scheduleContinuousResume(400);
+            }
+            return;
+          }
+        }
+
+        const generalCmd = parseVoiceCommand(trimmedText, false);
+        if (generalCmd.type === "save_version") {
+          handleSaveVersionClick();
           if (voiceSettings.autoSpeak) {
-            await voiceManager.speakReply("Changes accepted and applied.");
+            await voiceManager.speakReply("Opening save version snapshot.");
           }
           if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
-            scheduleContinuousResume(400);
+            scheduleContinuousResume(600);
           }
           return;
         }
 
-        if (cmd.type === "reject") {
-          handleRejectProposal(pendingMsg.proposal);
-          const discardMsg: AgentMessage = {
-            id: `asst-${Date.now()}`,
-            role: "assistant",
-            content: `✕ Discarded proposed changes on your voice command.`,
-            timestamp: Date.now(),
-          };
-          messages = [...messages, discardMsg];
-
+        if (generalCmd.type === "open_history") {
+          handleOpenHistory();
           if (voiceSettings.autoSpeak) {
-            await voiceManager.speakReply("Proposal discarded.");
+            await voiceManager.speakReply("Opening version history.");
           }
           if (voiceSettings.continuousListening && !isUserManualStop && !isManualVoiceStopped) {
-            scheduleContinuousResume(400);
+            scheduleContinuousResume(600);
           }
           return;
         }
@@ -386,6 +550,7 @@
   onMount(() => {
     compileDoc();
     checkServer();
+    loadVersions();
     setTimeout(() => {
       editorPaneRef?.layout();
     }, 100);
@@ -425,6 +590,7 @@
   onmousemove={handleMouseMove}
   onmouseup={handleMouseUp}
   onresize={handleWindowResize}
+  onkeydown={handleGlobalKeydown}
 />
 
 <div
@@ -436,9 +602,13 @@
     {compileStatus}
     {isPagedMode}
     {isExporting}
+    adocDirty={dirtyState.adocDirty}
+    cssDirty={dirtyState.cssDirty}
+    versionsCount={versions.length}
     onSelectTab={handleSelectTab}
     onTogglePaged={handleTogglePaged}
-    onSaveVersion={handleSaveVersion}
+    onSaveVersion={handleSaveVersionClick}
+    onOpenHistory={handleOpenHistory}
     onExportPdf={handleExportPdf}
   />
 
@@ -497,4 +667,35 @@
     onSpeakMessage={handleSpeakMessage}
     onStopSpeech={handleStopSpeech}
   />
+
+  <SaveVersionModal
+    isOpen={isSaveModalOpen}
+    {suggestedTag}
+    {dirtyState}
+    onClose={() => (isSaveModalOpen = false)}
+    onSave={handleSaveVersionSubmit}
+  />
+
+  <VersionHistoryDrawer
+    isOpen={isHistoryDrawerOpen}
+    {versions}
+    {activeVersionDetail}
+    {dirtyState}
+    {isLoadingDetail}
+    onClose={() => (isHistoryDrawerOpen = false)}
+    onSelectVersion={handleSelectVersion}
+    onRestoreVersion={handleRestoreVersion}
+    onDeleteVersion={handleDeleteVersion}
+    onOpenSaveModal={() => {
+      isHistoryDrawerOpen = false;
+      isSaveModalOpen = true;
+    }}
+  />
+
+  {#if toastMessage}
+    <div class="toast-notification {toastType}">
+      <span>{toastType === "success" ? "✓" : "ℹ"}</span>
+      <span>{toastMessage}</span>
+    </div>
+  {/if}
 </div>
