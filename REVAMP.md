@@ -69,10 +69,15 @@ Add an "Export PDF" button to the header.
 - Display visual diff confirmation cards with one-click **[✓ Apply Changes]** and **[✕ Discard]** actions.
 - Automatically recompile AsciiDoc and re-render the preview pane upon applying document mutations.
 
-### Phase 4: Voice Loop & Audio Interaction
-Add a one-click audio record button that transcribes speech locally using Whisper.
-
-Feed the transcript into the agent loop to instruct file changes hands-free.
+### Phase 4: Voice Loop & Audio Interaction - [COMPLETED]
+- Integrated one-click audio record button (🎙️) with real-time audio visualization using Web Audio API (`AudioContext` + `AnalyserNode`).
+- Built modular `AudioRecorder` with 16kHz mono WAV encoding for universal local Whisper API endpoint compatibility (`Ollama`, `whisper.cpp`, `faster-whisper`, `LM Studio`).
+- Supported real-time `WebSpeechRecognition` streaming fallback with instant interim transcript previews.
+- **Voice Activity & Silence Detection (VAD)**: Configurable auto-send silence timeout (1s–5s, default 3s) with visual countdown meter.
+- **Continuous Hands-Free Mic Mode**: Microphone stays active for continuous conversation without needing to click each time.
+- **Voice Actions & Intent Parsing**: Hands-free voice commands to automatically accept ("accept", "apply", "looks good"), reject ("reject", "discard", "cancel"), or request modifications ("change...", "update...").
+- Added concise text-to-speech audio feedback (`SpeechSynthesizer`) compliant with max-2-sentence conversational guidelines.
+- Configurable Voice & Whisper settings modal for silence timer, continuous listening, STT endpoints, speech speed, voice choices, and auto-speak toggle.
 
 ### Phase 5: Multi-File Tab Management & Version History
 Add file tabs for styles.css to allow custom styling for advanced users (UI tabs implemented in Phase 1).

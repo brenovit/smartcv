@@ -8,11 +8,17 @@
   import { DEFAULT_CV } from "./templates/defaultCv";
   import { DEFAULT_STYLES } from "./templates/defaultStyles";
   import { CopilotClient } from "./agent/copilot";
+  import { VoiceManager } from "./voice/voiceManager";
+  import { parseVoiceCommand } from "./voice/voiceCommands";
   import type {
     AgentMessage,
     DiffProposal,
     LLMServerStatus,
   } from "./agent/types";
+  import type {
+    VoiceRecorderState,
+    VoiceSettings,
+  } from "./voice/types";
 
   let currentTab = $state<"adoc" | "css">("adoc");
   let adocContent = $state(localStorage.getItem("smartcv_adoc") || DEFAULT_CV);
@@ -39,11 +45,24 @@
   let messages = $state<AgentMessage[]>([]);
   let isGenerating = $state(false);
 
+  // Voice Loop State (Phase 4 & Hands-Free)
+  const voiceManager = new VoiceManager();
+  let voiceState = $state<VoiceRecorderState>("idle");
+  let voiceVolume = $state(0);
+  let voiceFrequencies = $state(new Uint8Array(32));
+  let interimTranscript = $state("");
+  let silenceSecondsRemaining = $state<number | null>(null);
+  let voiceSettings = $state<VoiceSettings>(voiceManager.settings);
+  let availableVoices = $state<SpeechSynthesisVoice[]>([]);
+  let isManualVoiceStopped = $state(false);
+
   let editorPaneRef: ReturnType<typeof EditorPane> | null = $state(null);
   let previewPaneRef: ReturnType<typeof PreviewPane> | null = $state(null);
+  let bottomDockRef: ReturnType<typeof BottomDock> | null = $state(null);
   const compiler = new AsciiDocCompiler();
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   let compileRequestId = 0;
+  let continuousResumeTimer: ReturnType<typeof setTimeout> | null = null;
 
   let activeEditorValue = $derived(
     currentTab === "adoc" ? adocContent : cssContent,
@@ -112,8 +131,129 @@
     }
   }
 
-  function handleVoiceRecord() {
-    alert("Local Whisper Voice Loop is scheduled for Phase 4!");
+  // --- Voice & Hands-Free Interaction (Phase 4) ---
+  function scheduleContinuousResume(delayMs: number = 500) {
+    if (!voiceSettings.continuousListening || isManualVoiceStopped) return;
+    if (continuousResumeTimer) clearTimeout(continuousResumeTimer);
+    continuousResumeTimer = setTimeout(async () => {
+      if (!voiceManager.isRecording && !isGenerating && !isManualVoiceStopped) {
+        try {
+          await voiceManager.startRecording();
+        } catch (e) {
+          console.warn("Could not resume continuous listening:", e);
+        }
+      }
+    }, delayMs);
+  }
+
+  async function handleVoiceRecord() {
+    isManualVoiceStopped = false;
+    try {
+      await voiceManager.startRecording();
+    } catch (err: any) {
+      alert(`Microphone error: ${err?.message || "Failed to start recording."}`);
+    }
+  }
+
+  async function handleStopVoiceRecord() {
+    try {
+      const transcript = await voiceManager.stopAndTranscribe();
+      if (!transcript || !transcript.trim()) {
+        if (voiceSettings.continuousListening && !isManualVoiceStopped) {
+          scheduleContinuousResume(600);
+        }
+        return;
+      }
+
+      const trimmedText = transcript.trim();
+
+      // Check if there is a pending diff proposal to accept/reject
+      const pendingMsg = [...messages].reverse().find(
+        (m) => m.proposal && !m.proposal.applied && !m.proposal.rejected
+      );
+
+      if (voiceSettings.enableVoiceCommands && pendingMsg && pendingMsg.proposal) {
+        const cmd = parseVoiceCommand(trimmedText, true);
+
+        if (cmd.type === "accept") {
+          handleApplyProposal(pendingMsg.proposal);
+          const confirmMsg: AgentMessage = {
+            id: `asst-${Date.now()}`,
+            role: "assistant",
+            content: `✓ Applied proposed changes to ${pendingMsg.proposal.targetFile === "adoc" ? "cv.adoc" : "styles.css"} on your voice command.`,
+            timestamp: Date.now(),
+          };
+          messages = [...messages, confirmMsg];
+
+          if (voiceSettings.autoSpeak) {
+            await voiceManager.speakReply("Changes accepted and applied.");
+          }
+          if (voiceSettings.continuousListening) {
+            scheduleContinuousResume(400);
+          }
+          return;
+        }
+
+        if (cmd.type === "reject") {
+          handleRejectProposal(pendingMsg.proposal);
+          const discardMsg: AgentMessage = {
+            id: `asst-${Date.now()}`,
+            role: "assistant",
+            content: `✕ Discarded proposed changes on your voice command.`,
+            timestamp: Date.now(),
+          };
+          messages = [...messages, discardMsg];
+
+          if (voiceSettings.autoSpeak) {
+            await voiceManager.speakReply("Proposal discarded.");
+          }
+          if (voiceSettings.continuousListening) {
+            scheduleContinuousResume(400);
+          }
+          return;
+        }
+      }
+
+      // If regular instruction / change prompt
+      if (voiceSettings.autoSubmit) {
+        await handleSendPrompt(trimmedText);
+        if (voiceSettings.continuousListening) {
+          scheduleContinuousResume(800);
+        }
+      } else {
+        bottomDockRef?.setPromptInput(trimmedText);
+      }
+    } catch (err: any) {
+      const errorMsg: AgentMessage = {
+        id: `err-${Date.now()}`,
+        role: "assistant",
+        content: `❌ Voice error: ${err?.message || "Could not transcribe audio"}.`,
+        timestamp: Date.now(),
+      };
+      messages = [...messages, errorMsg];
+      if (voiceSettings.continuousListening && !isManualVoiceStopped) {
+        scheduleContinuousResume(1200);
+      }
+    }
+  }
+
+  function handleCancelVoiceRecord() {
+    isManualVoiceStopped = true;
+    if (continuousResumeTimer) clearTimeout(continuousResumeTimer);
+    voiceManager.cancelRecording();
+  }
+
+  function handleSaveVoiceSettings(newSettings: VoiceSettings) {
+    voiceManager.updateSettings(newSettings);
+    voiceSettings = { ...newSettings };
+  }
+
+  function handleSpeakMessage(text: string) {
+    voiceManager.speakReply(text);
+  }
+
+  function handleStopSpeech() {
+    voiceManager.stopSpeaking();
   }
 
   async function handleSendPrompt(prompt: string) {
@@ -143,6 +283,11 @@
         timestamp: Date.now(),
       };
       messages = [...messages, assistantMsg];
+
+      // Voice TTS feedback if autoSpeak is enabled
+      if (voiceSettings.autoSpeak) {
+        await voiceManager.speakReply(replyText);
+      }
     } catch (err: any) {
       const errorMsg: AgentMessage = {
         id: `err-${Date.now()}`,
@@ -238,6 +383,35 @@
     setTimeout(() => {
       editorPaneRef?.layout();
     }, 100);
+
+    // Subscribe to VoiceManager events
+    const unsubState = voiceManager.subscribeState((s) => (voiceState = s));
+    const unsubVisualizer = voiceManager.subscribeVisualizer((d) => {
+      voiceVolume = d.volume;
+      voiceFrequencies = d.frequencies;
+      silenceSecondsRemaining = d.silenceSecondsRemaining;
+    });
+    const unsubInterim = voiceManager.subscribeInterim((t) => (interimTranscript = t));
+    const unsubSilence = voiceManager.subscribeSilenceTrigger(() => {
+      handleStopVoiceRecord();
+    });
+
+    // Load available browser voices
+    const loadVoices = () => {
+      availableVoices = voiceManager.getVoices();
+    };
+    loadVoices();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    return () => {
+      unsubState();
+      unsubVisualizer();
+      unsubInterim();
+      unsubSilence();
+      if (continuousResumeTimer) clearTimeout(continuousResumeTimer);
+    };
   });
 </script>
 
@@ -295,13 +469,26 @@
   </main>
 
   <BottomDock
+    bind:this={bottomDockRef}
     {serverStatus}
     {messages}
     {isGenerating}
+    {voiceState}
+    {voiceVolume}
+    {voiceFrequencies}
+    {interimTranscript}
+    {silenceSecondsRemaining}
+    {voiceSettings}
+    {availableVoices}
     onVoiceRecord={handleVoiceRecord}
+    onStopVoiceRecord={handleStopVoiceRecord}
+    onCancelVoiceRecord={handleCancelVoiceRecord}
     onSendPrompt={handleSendPrompt}
     onApplyProposal={handleApplyProposal}
     onRejectProposal={handleRejectProposal}
     onRefreshStatus={checkServer}
+    onSaveVoiceSettings={handleSaveVoiceSettings}
+    onSpeakMessage={handleSpeakMessage}
+    onStopSpeech={handleStopSpeech}
   />
 </div>

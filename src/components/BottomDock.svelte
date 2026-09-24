@@ -1,33 +1,65 @@
 <script lang="ts">
   import type { AgentMessage, DiffProposal, LLMServerStatus } from "../agent/types";
+  import type { VoiceRecorderState, VoiceSettings } from "../voice/types";
+  import VoiceVisualizerBar from "./VoiceVisualizerBar.svelte";
+  import VoiceSettingsModal from "./VoiceSettingsModal.svelte";
 
   interface Props {
     serverStatus: LLMServerStatus;
     messages: AgentMessage[];
     isGenerating: boolean;
+    voiceState: VoiceRecorderState;
+    voiceVolume: number;
+    voiceFrequencies: Uint8Array;
+    interimTranscript: string;
+    silenceSecondsRemaining: number | null;
+    voiceSettings: VoiceSettings;
+    availableVoices: SpeechSynthesisVoice[];
     onVoiceRecord: () => void;
+    onStopVoiceRecord: () => void;
+    onCancelVoiceRecord: () => void;
     onSendPrompt: (prompt: string) => void;
     onApplyProposal: (proposal: DiffProposal) => void;
     onRejectProposal: (proposal: DiffProposal) => void;
     onRefreshStatus: () => void;
+    onSaveVoiceSettings: (settings: VoiceSettings) => void;
+    onSpeakMessage: (text: string) => void;
+    onStopSpeech: () => void;
   }
 
   let {
     serverStatus,
     messages,
     isGenerating,
+    voiceState,
+    voiceVolume,
+    voiceFrequencies,
+    interimTranscript,
+    silenceSecondsRemaining,
+    voiceSettings,
+    availableVoices,
     onVoiceRecord,
+    onStopVoiceRecord,
+    onCancelVoiceRecord,
     onSendPrompt,
     onApplyProposal,
     onRejectProposal,
     onRefreshStatus,
+    onSaveVoiceSettings,
+    onSpeakMessage,
+    onStopSpeech,
   }: Props = $props();
 
   let promptText = $state("");
   let isDrawerOpen = $state(false);
+  let isVoiceModalOpen = $state(false);
   let chatContainerEl: HTMLElement | null = $state(null);
 
-  // Auto-open drawer when messages arrive
+  let isRecording = $derived(voiceState === "recording");
+  let isTranscribing = $derived(voiceState === "transcribing");
+  let isSpeaking = $derived(voiceState === "speaking");
+
+  // Auto-open drawer when messages arrive or recording starts
   $effect(() => {
     if (messages.length > 0) {
       isDrawerOpen = true;
@@ -72,9 +104,36 @@
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
   }
+
+  function toggleVoiceSettings() {
+    isVoiceModalOpen = !isVoiceModalOpen;
+  }
+
+  function toggleAutoSpeak() {
+    onSaveVoiceSettings({
+      ...voiceSettings,
+      autoSpeak: !voiceSettings.autoSpeak,
+    });
+    if (isSpeaking) {
+      onStopSpeech();
+    }
+  }
+
+  export function setPromptInput(text: string) {
+    promptText = text;
+  }
 </script>
 
 <footer class="bottom-dock-container" class:drawer-open={isDrawerOpen}>
+  <!-- Voice Settings Modal -->
+  <VoiceSettingsModal
+    isOpen={isVoiceModalOpen}
+    settings={voiceSettings}
+    {availableVoices}
+    onClose={() => (isVoiceModalOpen = false)}
+    onSave={onSaveVoiceSettings}
+  />
+
   <!-- Expandable AI Drawer -->
   {#if isDrawerOpen}
     <div class="copilot-drawer">
@@ -94,8 +153,41 @@
               🔄 Retry
             </button>
           {/if}
+
+          <!-- Voice Loop Status Pill -->
+          <span class="status-pill voice" class:active={isRecording || isTranscribing || isSpeaking}>
+            {#if isRecording}
+              🎙️ Listening (Hands-Free)...
+            {:else if isTranscribing}
+              ⚡ Whisper transcribing...
+            {:else if isSpeaking}
+              🔊 Speaking reply...
+            {:else}
+              🎙️ Voice Loop Ready
+            {/if}
+          </span>
         </div>
+
         <div class="drawer-header-right">
+          <!-- Quick Speech Mute / Unmute toggle -->
+          <button
+            class="icon-dock-btn"
+            class:active={voiceSettings.autoSpeak}
+            onclick={toggleAutoSpeak}
+            title={voiceSettings.autoSpeak ? "Voice feedback ON (Click to mute)" : "Voice feedback MUTED (Click to unmute)"}
+          >
+            {voiceSettings.autoSpeak ? "🔊" : "🔇"}
+          </button>
+
+          <!-- Voice Settings Button -->
+          <button
+            class="icon-dock-btn"
+            onclick={toggleVoiceSettings}
+            title="Voice, Whisper & Hands-Free Settings"
+          >
+            ⚙️
+          </button>
+
           <button class="drawer-close-btn" onclick={toggleDrawer} title="Close drawer">
             ✕
           </button>
@@ -103,9 +195,9 @@
       </div>
 
       <!-- Quick Action Prompt Suggestions -->
-      {#if serverStatus.online && messages.length <= 1}
+      {#if serverStatus.online && messages.length <= 1 && !isRecording}
         <div class="quick-chips">
-          <span class="quick-label">Try:</span>
+          <span class="quick-label">Try voice or text:</span>
           <button
             class="chip"
             onclick={() => handleQuickAction("Polish the CloudScale role using Google's XYZ formula with quantifiable metrics")}
@@ -159,7 +251,18 @@
             <div class="message-meta">
               <span class="message-sender">{msg.role === "user" ? "You" : "Copilot"}</span>
               <span class="message-time">{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+
+              {#if msg.role === "assistant"}
+                <button
+                  class="btn-speak-msg"
+                  onclick={() => onSpeakMessage(msg.content)}
+                  title="Listen to this response"
+                >
+                  🔊 Listen
+                </button>
+              {/if}
             </div>
+
             <div class="message-content">
               {msg.content}
             </div>
@@ -182,7 +285,7 @@
                     {:else if msg.proposal.rejected}
                       <span class="badge-rejected">✕ Discarded</span>
                     {:else}
-                      <span class="badge-pending">Pending Approval</span>
+                      <span class="badge-pending">Pending Approval (Say "Accept" or "Reject")</span>
                     {/if}
                   </div>
                 </div>
@@ -207,14 +310,14 @@
                     <button
                       class="btn btn-apply"
                       onclick={() => onApplyProposal(msg.proposal!)}
-                      title="Apply this mutation to the document"
+                      title="Apply this mutation to the document (or say 'Accept')"
                     >
                       ✓ Apply Changes
                     </button>
                     <button
                       class="btn btn-discard"
                       onclick={() => onRejectProposal(msg.proposal!)}
-                      title="Discard this proposal"
+                      title="Discard this proposal (or say 'Reject')"
                     >
                       ✕ Discard
                     </button>
@@ -239,12 +342,22 @@
 
   <!-- Bottom Dock Input Bar -->
   <div class="bottom-dock-bar">
+    <!-- Voice Record Button with active glowing & pulse state -->
     <button
       class="mic-btn"
-      onclick={onVoiceRecord}
-      title="Voice Journal (Phase 4)"
+      class:recording={isRecording}
+      class:transcribing={isTranscribing}
+      onclick={isRecording ? onStopVoiceRecord : onVoiceRecord}
+      disabled={isTranscribing}
+      title={isRecording ? "Click to stop recording & transcribe" : "Click to start hands-free voice loop (Whisper)"}
     >
-      <span class="mic-icon">🎙️</span>
+      {#if isRecording}
+        <span class="mic-stop-icon">■</span>
+      {:else if isTranscribing}
+        <span class="mic-icon spinner-small">⏳</span>
+      {:else}
+        <span class="mic-icon">🎙️</span>
+      {/if}
     </button>
 
     <button
@@ -261,25 +374,46 @@
       {/if}
     </button>
 
-    <div class="prompt-input-wrapper">
-      <input
-        type="text"
-        bind:value={promptText}
-        onkeydown={handleKeydown}
-        disabled={isGenerating}
-        placeholder={serverStatus.online
-          ? "Ask Copilot: e.g. 'Polish CloudScale with STAR formula', 'Add Kubernetes to Skills'..."
-          : "Local LLM server offline — start Ollama/LM Studio to interact..."}
-        autocomplete="off"
+    <!-- If recording or transcribing, show live VoiceVisualizerBar -->
+    {#if isRecording || isTranscribing}
+      <VoiceVisualizerBar
+        {isRecording}
+        {isTranscribing}
+        volume={voiceVolume}
+        frequencies={voiceFrequencies}
+        interimText={interimTranscript}
+        {silenceSecondsRemaining}
+        onStop={onStopVoiceRecord}
+        onCancel={onCancelVoiceRecord}
       />
-      <button
-        class="send-btn"
-        onclick={submitPrompt}
-        disabled={isGenerating || !promptText.trim()}
-        title="Send instruction to Copilot"
-      >
-        <span>{isGenerating ? "Thinking..." : "Send"}</span>
-      </button>
-    </div>
+    {:else}
+      <div class="prompt-input-wrapper">
+        <input
+          type="text"
+          bind:value={promptText}
+          onkeydown={handleKeydown}
+          disabled={isGenerating}
+          placeholder={serverStatus.online
+            ? "Ask Copilot or hit 🎙️ for hands-free voice commands ('Accept', 'Reject', 'Change...')"
+            : "Local LLM server offline — start Ollama/LM Studio to interact..."}
+          autocomplete="off"
+        />
+        <button
+          class="voice-settings-btn"
+          onclick={toggleVoiceSettings}
+          title="Voice, Whisper & Hands-Free Settings"
+        >
+          ⚙️
+        </button>
+        <button
+          class="send-btn"
+          onclick={submitPrompt}
+          disabled={isGenerating || !promptText.trim()}
+          title="Send instruction to Copilot"
+        >
+          <span>{isGenerating ? "Thinking..." : "Send"}</span>
+        </button>
+      </div>
+    {/if}
   </div>
 </footer>

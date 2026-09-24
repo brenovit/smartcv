@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { renderPagedCv } from "../export/pagedExporter";
+  import { PAGED_PREVIEW_STYLES } from "../export/pagedStyles";
+
   interface Props {
     isPagedMode: boolean;
     compiledHtml: string;
@@ -10,6 +13,7 @@
   let { isPagedMode, compiledHtml, errorMessage = "", cssContent, onRefresh }: Props = $props();
 
   let iframeEl: HTMLIFrameElement | null = $state(null);
+  let renderPass = 0;
 
   export function printDocument() {
     if (iframeEl?.contentWindow) {
@@ -18,9 +22,10 @@
     }
   }
 
-  function updateIframe() {
+  async function updateIframe() {
     if (!iframeEl?.contentWindow) return;
 
+    const currentPass = ++renderPass;
     const doc = iframeEl.contentDocument || iframeEl.contentWindow.document;
     if (!doc) return;
 
@@ -31,8 +36,39 @@
       return;
     }
 
-    doc.open();
-    doc.write(`<!DOCTYPE html>
+    if (isPagedMode) {
+      try {
+        doc.open();
+        doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <style>
+    ${PAGED_PREVIEW_STYLES}
+    ${cssContent}
+  </style>
+</head>
+<body style="background: #0b0f19; margin: 0; padding: 20px 0;">
+  <div id="paged-output-root"></div>
+</body>
+</html>`);
+        doc.close();
+
+        const outputRoot = doc.getElementById("paged-output-root");
+        if (outputRoot) {
+          await renderPagedCv(compiledHtml, cssContent, outputRoot);
+        }
+      } catch (pagedErr: any) {
+        if (currentPass !== renderPass) return;
+        console.warn("Paged.js preview fallback:", pagedErr);
+        doc.open();
+        doc.write(`<!DOCTYPE html><html><head><style>${cssContent}</style></head><body style="background: #ffffff; margin: 0;">${compiledHtml}</body></html>`);
+        doc.close();
+      }
+    } else {
+      doc.open();
+      doc.write(`<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8"/>
@@ -45,7 +81,10 @@
   ${compiledHtml}
 </body>
 </html>`);
-    doc.close();
+      doc.close();
+    }
+
+    if (currentPass !== renderPass) return;
 
     setTimeout(() => {
       try {
@@ -57,7 +96,6 @@
     }, 100);
   }
 
-  // Keep preview updates synchronous so an older pagination pass cannot overwrite newer content.
   $effect(() => {
     void compiledHtml;
     void errorMessage;
